@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101722"><title>Spectrobes · Web player</title><link rel="stylesheet" href="style.css"></head>
+<body><main><header><div><h1>Spectrobes</h1><p>Nintendo DS · WebAssembly</p></div><a href="https://github.com/gmaxpwnage/spectrobes-web">Source ↗</a></header>
+<section class="console" aria-label="Nintendo DS screens"><canvas width="256" height="384" aria-label="Top screen and lower touch screen"></canvas></section>
+<section class="panel"><h2>Game cartridge</h2><p id="status" role="status">Select your Spectrobes USA .nds file. It stays on this device.</p>
+<label class="button" for="rom">Choose ROM</label><input id="rom" type="file" accept=".nds"><button hidden id="pause">Pause</button>
+<details><summary>Controls</summary><p>Arrow keys move. Z and X press A and B. S and A press X and Y. Q and W press L and R. Enter starts, and Backspace selects. Click or tap the lower screen to use the stylus.</p><p>Game saves are stored in this browser.</p></details>
+<div id="pad" hidden aria-label="Game buttons"></div></section></main><script type="module" src="./player.mjs"></script></body></html>

@@ -1,0 +1,7 @@
+[game]
+id = "spectrobes"
+sha1 = "114121829efdb64d4cc8cb178f0af1a32cdfe30a"
+
+[cartridge]
+save_type = "eeprom"
+save_size = 65536
