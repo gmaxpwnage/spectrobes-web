@@ -1,8 +1,17 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101722"><title>Spectrobes · Web player</title><link rel="stylesheet" href="style.css"></head>
 <body><main><header><div><h1>Spectrobes</h1><p>Nintendo DS · WebAssembly</p></div><a href="https://github.com/gmaxpwnage/spectrobes-web">Source ↗</a></header>
-<section class="console" aria-label="Nintendo DS screens"><canvas width="256" height="384" aria-label="Top screen and lower touch screen"></canvas></section>
+<section class="console" aria-label="Nintendo DS screens"><canvas id="top" width="256" height="192" aria-label="Top screen"></canvas>
+<div class="hinge" aria-hidden="true"><i></i></div>
+<canvas id="touch" width="256" height="192" aria-label="Touch screen"></canvas></section>
 <section class="panel"><h2>Game cartridge</h2><p id="status" role="status">Select your Spectrobes USA .nds file. It stays on this device.</p>
 <label class="button" for="rom">Choose ROM</label><input id="rom" type="file" accept=".nds"><button hidden id="pause">Pause</button>
+<section id="microphone" hidden aria-label="Microphone">
+<button id="mic">Enable microphone</button>
+<meter id="level" aria-label="Microphone level" min="0" max="1" value="0"></meter>
+<label>Gain <select id="gain"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option></select></label>
+<p id="micStatus">The game will request microphone access when needed. Audio stays on this device.</p>
+</section>
+<details hidden id="states"><summary>Savestates</summary><p>Stored in this browser for this build. Loading rewinds gameplay and can overwrite your cartridge save.</p><fieldset aria-label="Savestate slots"></fieldset></details>
 <details><summary>Controls</summary><p>Arrow keys move. Z and X press A and B. S and A press X and Y. Q and W press L and R. Enter starts, and Backspace selects. Click or tap the lower screen to use the stylus.</p><p>Game saves are stored in this browser.</p></details>
 <div id="pad" hidden aria-label="Game buttons"></div></section></main><script type="module" src="./player.mjs"></script></body></html>

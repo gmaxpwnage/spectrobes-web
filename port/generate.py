@@ -2,6 +2,7 @@ from pathlib import Path
 from hashlib import sha1
 import struct, subprocess
 from ndspy.rom import NintendoDSRom
+from particles import brush_guards, compile_particles
 import argparse
 
 parser = argparse.ArgumentParser(description="Generate Spectrobes and FreeBIOS banks")
@@ -48,6 +49,9 @@ for n,main,entry in [(9,r.loadArm9(),r.arm9EntryAddress),(7,r.loadArm7(),r.arm7E
         for j in range(0,len(s.data)-3,4):
             word=struct.unpack_from('<I',s.data,j)[0]
             if word>>16==0xe92d and word&0x4000: seeds.append(s.ramAddress+j)
+        # ARM software floating-point helpers used for the animated mesh.
+        if n == 9 and i == 0:
+            seeds.extend((0x0205E728, 0x0205E81C, 0x0205E864, 0x0205EA50, 0x0205EC48))
         bank(n,f'section{i}',s.ramAddress,s.data,seeds)
 for idx,o in r.loadArm9Overlays().items():
     seeds=[struct.unpack_from('<I',o.data,p-o.ramAddress)[0] for p in range(o.staticInitStart,o.staticInitEnd,4)]
@@ -57,6 +61,13 @@ for idx,o in r.loadArm9Overlays().items():
         if word>>16==0xe92d and word&0x4000:
             seeds.append(o.ramAddress+j)
             break
+    if idx == 6:
+        # Title transition mesh loop, its draw routines and three leaf
+        # functions without stack prologues. The default overlay scan misses
+        # these, leaving thousands of geometry submissions per frame in Tier 3.
+        seeds.extend((0x02095C54, 0x02097D68, 0x02096768, 0x02096840, 0x02096A28, 0x02096CD4,
+                      0x02096D80, 0x02096E5C, 0x0209718C, 0x020971AC, 0x020971C8))
     bank(9,f'ov{idx}',o.ramAddress,o.data,seeds)
-
-
+    if idx == 5:
+        compile_particles(rc, w/'images'/'spectrobes_arm9_ov5', repo/'runner/src/web_particles.c')
+        brush_guards(w/'images'/'spectrobes_arm9_ov5', repo/'runner/src/web_brush_guards.h')

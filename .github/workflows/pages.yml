@@ -17,8 +17,7 @@ jobs:
       - name: Verify browser package
         run: |
           sha256sum -c web-assets.sha256
-          node --check site/player.mjs
-          node --check site/spectrobes.mjs
+          for module in site/*.mjs; do node --check "$module"; done
           test -s site/index.html
       - uses: actions/upload-pages-artifact@v4
         with:

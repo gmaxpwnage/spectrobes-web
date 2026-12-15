@@ -1,1 +1,41 @@
 *{box-sizing:border-box}body{margin:0;background:#101722;color:#f0f4f7;font:16px/1.5 "Segoe UI",sans-serif}main{max-width:900px;margin:auto;padding:32px 22px;display:grid;grid-template-columns:minmax(240px,420px) minmax(220px,1fr);gap:26px}header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #344456;padding-bottom:18px}h1{font-size:clamp(34px,6vw,56px);letter-spacing:-.06em;line-height:1;margin:0}p{color:#b4c2d1}header p{margin:6px 0 0}a,summary{color:#81dfd6}h2{margin:0;font-size:23px}.console{background:#080c12;border:1px solid #435063;border-radius:18px;padding:16px 18px;box-shadow:0 16px 36px #080b1240}canvas{background:#020609;width:100%;display:block;image-rendering:pixelated;touch-action:none}.panel{align-self:start;padding:16px 0}.button,button{font:inherit;font-weight:650;border:0;border-radius:6px;padding:9px 16px;background:#86e5d9;color:#09241f;display:inline-block;cursor:pointer}button{margin:4px;background:#27394a;color:white}button:focus-visible,a:focus-visible,label:has(+input:focus-visible),summary:focus-visible{outline:3px solid #ffca7b;outline-offset:4px}input{position:absolute;width:1px;height:1px;opacity:0}details{margin:22px 0}summary{cursor:pointer}[hidden]{display:none!important}#pad{display:grid;grid-template-columns:repeat(4,1fr)}#pad button{touch-action:none;user-select:none;padding:7px}button:active{background:#52717f}@media(max-width:640px){main{display:flex;flex-direction:column;gap:12px;padding:14px}.console{width:min(100%,340px);align-self:center;padding:7px}.panel{width:100%;padding:6px}.panel p{margin:7px 0}header{padding-bottom:10px}}
+#states fieldset{border:0;padding:0;margin:0;min-width:0}#states fieldset div{display:flex;align-items:center;border-top:1px solid #344456;padding:6px 0;font-size:14px}#states span{flex:1}#states button{padding:6px 10px}button:disabled{opacity:.45;cursor:default}
+.console{
+  align-self:start;
+  background:linear-gradient(110deg,#c5ccd4,#f0f2f5 37%,#aab3be);
+  border:1px solid #737e8c;
+  box-shadow:inset 0 2px 2px #fff, inset 0 -4px 2px #697380,0 14px 32px #0005;
+  padding:5% 6%;
+  overflow:hidden;
+}
+.console canvas{
+  position:relative;
+  box-shadow:0 0 0 5px #20242a,0 0 0 7px #606975,0 0 0 9px #ffffff80;
+  border-radius:2px;
+}
+#top{touch-action:auto}
+/* Original DS separation in native display pixels. */
+.hinge{aspect-ratio:256 / 90;position:relative}
+.hinge::before{
+  content:"";position:absolute;inset:32% -9%;
+  background:linear-gradient(#454d57,#adb6c2 8%,#f4f6fa 25%,#b7c0cc 53%,#747e8b 86%,#252b32);
+  box-shadow:0 2px 3px #0006;
+}
+.hinge i{
+  position:absolute;inset:32% 10%;
+  border-inline:2px solid #515962;
+  box-shadow:1px 0 #fff,-1px 0 #fff;
+}
+/* Recessed microphone opening on the hinge barrel. */
+.hinge i::before{
+  content:"";position:absolute;left:45%;top:44%;width:10%;height:12%;
+  border-radius:999px;
+  background:radial-gradient(circle,#505762 .6px,transparent .9px) 0 0/3px 3px,#161a20;
+  box-shadow:inset 0 2px 2px #000,0 -1px 1px #525961,0 1px 1px #fff;
+}
+.hinge::after{
+  content:"";position:absolute;right:0;top:45%;width:5%;height:8%;
+  border-radius:4px;background:#82ff92;box-shadow:0 0 0 2px #536059,0 0 6px #4cff79;
+}
+@media(max-width:640px){.console{align-self:center;padding:16px 18px}}
+#microphone{margin-top:12px}#microphone meter{width:90px;vertical-align:middle}#microphone select{color:inherit;background:#27394a;border:0;border-radius:4px;padding:5px}#micStatus{font-size:14px;margin:4px}
