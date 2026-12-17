@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../game/map/scene.hpp"
+#include "../game/map/camera.hpp"
 #include "../game/movie.hpp"
 #include <cassert>
 
@@ -51,6 +52,39 @@ inline void testMap() {
 }
 
 #ifdef REFERENCE_TEST
+extern "C" void followTest(int* p, const int16_t* table, int* output) {
+    Field field;
+    field.focus = {p[0], p[1], p[2]};
+    field.position = {p[3], p[4], p[5]};
+    field.shopFocus = {p[6], p[7], p[8]};
+    field.request = Exit(p[9]);
+    CameraRig rig;
+    rig.destination = {p[10], p[11], p[12]};
+    rig.pan = p[13];
+    rig.alternate = p[14];
+    rig.remaining = p[15];
+    rig.pitchDegrees = p[16];
+    rig.distance = p[17];
+    rig.approachTicks = p[18];
+    rig.update(field, {nullptr, table});
+    if (output) {
+        spectrobes::Camera camera;
+        assert(rig.build(field, p[19], {0, 4096, 0}, p[20], camera));
+        for (auto& row : camera.view)
+            for (int value : row) *output++ = value;
+        for (auto& row : camera.projection)
+            for (int value : row) *output++ = value;
+    }
+    for (auto point : {field.eye, field.focus}) {
+        *p++ = point.x;
+        *p++ = point.y;
+        *p++ = point.z;
+    }
+    *p++ = rig.remaining;
+    *p++ = rig.distance;
+    *p++ = int(rig.approachTicks);
+}
+
 extern "C" int mapTest(int request, int mapId, int bits, int* out) {
     Save save;
     Scene scene;
@@ -85,7 +119,9 @@ extern "C" int mapTest(int request, int mapId, int bits, int* out) {
     save.progress.fill(40);
     save.counters.fill(39);
     save.objects.resize(2);
-    const auto target = scene.tick(save, host);
+    const auto target = scene.frame(save, host, [&] { host.run(Pass::tasks); },
+                                    [&] { host.run(Pass::field); },
+                                    [&] { return host.atRoot(); });
     auto& l = save.location;
     auto& e = save.encounter;
     const int state[] = {int(target), host.trace, transition.finished, int(transition.delay),

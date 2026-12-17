@@ -12,8 +12,15 @@
 #include "grid_probe.hpp"
 #include "movie_probe.hpp"
 #include "map_probe.hpp"
+#include "player_probe.hpp"
+#include "message_probe.hpp"
+#include "object_probe.hpp"
 #include "model_probe.hpp"
 #include "title_replay.hpp"
+#include "scene_probe.hpp"
+#include "combat_probe.hpp"
+#include "action_probe.hpp"
+#include "unit_probe.hpp"
 #include <cassert>
 #include <cstring>
 
@@ -245,6 +252,12 @@ static void testToolPanel() {
 }
 
 int main() {
+    scene_test::testScenes();
+    player_test::testPlayer();
+    message_test::testWipe();
+    object_test::testObjects();
+    unit_test::testUnit();
+    combat_test::testCombat();
     replay_test::replayTitle(false);
     replay_test::replayTitle(true);
     movie_test::testMovie();

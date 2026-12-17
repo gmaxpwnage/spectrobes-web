@@ -16,6 +16,13 @@ from grid_reference import compare_grids, compare_capture
 from backup_reference import compare_backup
 from movie_reference import compare_movies
 from map_reference import compare_map
+from message_reference import compare_messages, compare_wipe
+from object_reference import compare_objects
+from player_reference import compare_player
+from scene_reference import compare_opening, compare_records, compare_tasks, compare_battles, compare_follow
+from combat_reference import compare_combat, compare_battle_view
+from unit_reference import compare_motion, compare_unit_scripts
+from action_reference import compare_actions, compare_turns, compare_collisions
 from model_reference import compare_models
 from title_reference import compare_prompt, compare_menu, compare_intro, compare_checks, compare_logos
 from update_reference import compare_updates, compare_awakening
@@ -286,3 +293,26 @@ for image in (rom.loadArm9().sections[0], rom.loadArm9Overlays()[1]):
 install_divider(arm)
 compare_movies(arm, call, native, rom)
 compare_map(arm, call, native)
+compare_tasks(arm, call, native)
+compare_follow(arm, call, native)
+compare_player(arm, call, native)
+compare_messages(arm, call, native)
+compare_wipe(arm, call, native)
+compare_objects(arm, call, native)
+
+# Overlay 4 replaces the map for combat.
+arm = Uc(UC_ARCH_ARM, UC_MODE_ARM)
+arm.mem_map(0x02000000, 0x400000)
+for image in (rom.loadArm9().sections[0], rom.loadArm9Overlays()[4]):
+    arm.mem_write(image.ramAddress, bytes(image.data))
+install_divider(arm)
+compare_battles(arm, call, native)
+compare_combat(arm, call, native)
+compare_actions(arm, call, native)
+compare_battle_view(arm, call, native)
+compare_turns(arm, call, native)
+compare_collisions(arm, call, native)
+compare_records(arm, call, native)
+compare_opening(arm, call, native)
+compare_motion(arm, call, native)
+compare_unit_scripts(arm, call, native)

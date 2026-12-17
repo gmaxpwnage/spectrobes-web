@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../location.hpp"
+#include "../party.hpp"
 #include <array>
 #include <vector>
 
@@ -28,6 +29,7 @@ struct Encounter {
 using ObjectState = std::array<uint32_t, 5>;
 
 struct Save {
+    Party party;
     Location location;
     uint16_t mapId = 0, field = 0, display = 0, transition = 0;
     uint32_t status = 0;

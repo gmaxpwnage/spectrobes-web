@@ -213,6 +213,49 @@ The [map frame](../game/map/scene.hpp) at 0209708C runs local tasks before camer
 
 [Movie tests](../tests/movie_reference.py) compare 1,956 frames with the original local task stack. [Map tests](../tests/map_reference.py) compare 3,072 exit cases, including callback order, display layer flags, buffer submission, saved pose, object records, encounter setup and deferred music. Map rendering and local tasks are stubbed for these tests.
 
+## Field updates and messages
+
+The [local tasks](../game/map/tasks.hpp) fade in, service events and fade out. The initial transition checks the sum of both screens before each brightness step. The exit task checks the previous top brightness alone. Request 3 sets a 96-tick delay that the exit switch consumes once the local stack reaches its root. Request 11 shares the switch entry but does not set that delay here.
+
+The [map camera](../game/map/camera.hpp) runs before the object list. A follow update rounds negative deltas down. A scripted pan divides by the remaining time and rounds toward zero. The two frusta use different vertical offsets. During the battle approach the camera distance tends toward four.
+
+The resident [object list](../game/object_list.hpp) handles creation order and slot reuse. It inserts newly queued objects in descending priority, newest first within a batch of equal priority. A false update result suppresses drawing immediately. Destruction and recycling occur on the next update. Handles include a generation counter. The portable list safely recycles an exhausted pool. The original free-list tail can alias a live slot on exhaustion, so the comparison uses a pool with spare capacity.
+
+The [player task](../game/map/player.hpp) feeds its final pose back to the field. A direction step is 8,190 angle units. Acceleration and braking use the previous speed and can overshoot for a frame. The game normalizes diagonal movement to 2,896 per axis. For an unrecognized slide direction the original leaves its scratch vector untouched. The portable version uses zero displacement, and the comparison clears that vector. X and L request exits 9 and 29 under the field's scene, event and progress conditions. Contact tests use the first enabled [trigger](../game/map/triggers.hpp) crossed by a unit segment in front of the player.
+
+[FieldMsg](../game/map/message.hpp) has 27 steps on the field and 14 in scene 12. Its 48-block wipe uses four timing patterns and four reflections. The outgoing callback restores the field display, refreshes trigger conditions and can start a 32-frame walk away from the contact. The scene exposes the two reconstructed object types. Insert the player when the field setup calls 0200A60C with descriptor 020C89B8. Other actors, ground resolution, interaction lookup, nested message commands and graphics resources still require host services.
+
+## Battle scene
+
+The [battle dispatcher](../game/battle/scene.hpp) shares update 02095C50 across four tables. The mode and the communication flag are separate fields. Mode 2 inserts synchronization steps before and after the frame handler.
+
+| Mode | Entry | Table | Clock |
+| --- | --- | --- | --- |
+| 0 | 02095998 | 020E73B0 | Elapsed only |
+| 1 | 02095934 | 020E7344 | Count up |
+| 2 | 02095844 | 020E73C8 | Count down |
+| 3 | 020957E0 | 020E7350 | Elapsed only |
+
+Entry argument bit 1 preserves the clocks and previous partner combination. The intro waits for the brightness transition and a banner completion signal. [Combat](../game/battle/combat.hpp) checks knockouts before commands. In solo play defeating all opponents takes priority over losing the leader. Linked play only compares leaders, and simultaneous knockouts restore one HP to side 1. The result cue, effect and fade start at frames 15, 30 and 120.
+
+[Commands](../game/battle/actions.hpp) check all six slots before execution. Holding both shoulders with two living partners and both gauges full can select one of eleven combinations. Result 6 goes to Ultimate via descriptor 0207468C in overlay 9. [Turn control](../game/battle/turns.hpp) skips missing units, gives a defeated unit a one-tick interval and selects a charged action at age 360. [Writeback](../game/battle/records.hpp) distinguishes the three occupied party slots from the two full battle records. Only normal mode consumes the selected item.
+
+[Unit movement](../game/battle/unit.hpp) integrates vertical bounce, linear velocity and three angular velocities. [Collision](../game/battle/collision.hpp) accumulates pairwise corrections before any unit moves to its corrected center. The arena boundary pushes velocity toward the center for the following frame. The [camera](../game/battle/camera.hpp) follows the local leader's published pose. The movement and camera direction tables have different resolutions.
+
+| Comparison | Coverage |
+| --- | --- |
+| [Object list](../tests/object_reference.py) | 1,024 scheduler frames |
+| [Map and battle scene](../tests/scene_reference.py) | 1,800 map tasks, 2,048 map views, 1,024 battle entries, 640 frame schedules, 192 exits and 512 save writes |
+| [Player](../tests/player_reference.py) | 2,400 movement, contact, animation and party HP updates |
+| [Messages](../tests/message_reference.py) | 1,230 task updates and all 16 wipe variants through completion |
+| [Combat](../tests/combat_reference.py) | 3,600 combat updates and 1,024 camera poses |
+| [Actions](../tests/action_reference.py) | 1,536 paired commands, 2,048 turns and 1,200 collision formations |
+| [Units](../tests/unit_reference.py) | 2,048 motion, boundary and pose updates plus 1,536 action script cases |
+
+The unit script dispatcher at 0209AA80 selects a pending action by priority and executes commands until a timed frame or a model-specific callback yields. Wait, fallback, remember, jump and parameter operations are decoded in C++. The host still supplies the instruction stream and remaining commands. The [script comparison](../tests/unit_reference.py) runs synthetic command sequences with the original handlers.
+
+The ROM-free [handoff tests](../tests/scene_probe.hpp) use a synthetic host to progress from the field through an Ultimate request and cleanup. They also exercise dialogue completion, a defeat and party save, and interrupted link synchronization. The reference probes isolate routines and stub selected callees. A full encounter still needs the roster loader, input predicates, actor and unit scripts, attack resolution, resource loading and communication services.
+
 These comparisons check selected state fields and service calls. GPU output, video decompression, physical storage, asset binding, device initialization, sound and parts of sprite handling remain external. The browser player still uses the existing execution path.
 
 ## Verification
@@ -256,4 +299,5 @@ For a mismatch, check the first divergent frame in this order.
 1. Trace the callers that choose camera poses and clipping planes. Compare the reconstructed matrices with captures from gameplay.
 2. Trace the HUD and sprite updates at 020A0970 and 020A0188, the remaining tool-specific callbacks and the resource services in the awakening session. Investigate the consumer of settled particles before assigning a lifetime.
 3. Switch complete calls to native execution where no intermediate device event is observable. Preserve the resumable path for mid-call snapshots. Verify slot restoration, audio and rapid circles before packaging.
-4. Follow the map tasks that produce exit requests at field offset 0x4896. Trace the two overlay 4 entries and the briefing handoff. Compare the opening movie to planet selection and the demo loop with recorded frame timing.
+4. Continue map ground resolution at 0209F0EC and the alternate player update at 0209EA6C. Follow the remaining producers of field requests 3 and 11 and the briefing handoff.
+5. Decode the remaining unit commands from 0209DA28 onward, attack contacts at 020A18F4 and the Ultimate return path. Compare one complete field-to-battle replay before considering browser dispatch.

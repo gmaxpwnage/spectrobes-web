@@ -136,6 +136,21 @@ public:
                          multiply(nearZ+farZ, z), scale};
     }
 
+    // 0203C97C. An off-center perspective frustum, used by the map.
+    void frustum(int top, int bottom, int left, int right, int nearZ, int farZ) {
+        projection = {};
+        projectionDirty = true;
+        if (top == bottom || left == right || nearZ == farZ) return;
+        const auto x = ratio(one, right - left);
+        const auto y = ratio(one, top - bottom);
+        const auto z = ratio(one, nearZ - farZ);
+        projection[0][0] = multiply(2 * nearZ, x);
+        projection[1][1] = multiply(2 * nearZ, y);
+        projection[2] = {multiply(right + left, x), multiply(top + bottom, y),
+                         multiply(nearZ + farZ, z), -one};
+        projection[3][2] = multiply(roundFixed(2LL * nearZ * farZ), z);
+    }
+
     // 0203C78C takes the sine and cosine of half the vertical field of view.
     void perspective(int sine, int cosine, int aspect, int nearZ, int farZ, int scale = one) {
         projection = {};
