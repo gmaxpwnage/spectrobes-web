@@ -156,10 +156,14 @@ index 3c850d0..557953c 100644
 +        }
          ++g_nds_dispatch_stats[cpu & 1].resume_dispatch;
 diff --git a/runner/src/tier3.cpp b/runner/src/tier3.cpp
-index 6689ae0..ef5848d 100644
+index 6689ae0..6b859b2 100644
 --- a/runner/src/tier3.cpp
 +++ b/runner/src/tier3.cpp
-@@ -156,2 +156,455 @@ RtBus g_bus;
+@@ -8,2 +8,3 @@
+ #include "tier3.h"
++#include "game/excavation/stamp.hpp"
+
+@@ -156,2 +157,447 @@ RtBus g_bus;
 
 +// Common ARM9 vector math and stack traffic in the field overlay.
 +// Only unconditional instructions with no writeback, flags, shifts or PC
@@ -260,21 +264,15 @@ index 6689ae0..ef5848d 100644
 +        const auto* mask = span(r[4]);
 +        const auto* depth = span(r[0] + r[8] + 0xC03C);
 +        if (mask && depth) {
-+            unsigned total = 0, uncovered = 0, lastDepth = r[2];
-+            for (unsigned i = 0; i < count; ++i) {
-+                if (!mask[i]) continue;
-+                ++total;
-+                lastDepth = depth[i];
-+                uncovered += mask[i] >= lastDepth;
-+            }
-+            r[1] += total;
-+            r[2] = lastDepth;
++            spectrobes::excavation::Coverage coverage;
++            r[2] = spectrobes::excavation::scan(coverage, mask, depth, count, r[2]);
++            r[1] += coverage.total;
 +            r[3] = mask[count - 1];
 +            r[4] += count;
-+            r[6] += uncovered;
++            r[6] += coverage.uncovered;
 +            r[8] += count;
 +            compare(r[8], 224);
-+            retired = 7 * count + 6 * total;
++            retired = 7 * count + 6 * coverage.total;
 +            cycles += count;
 +            last = base + 48;
 +            pc = r[8] == 224 ? base + 52 : base;
@@ -387,6 +385,7 @@ index 6689ae0..ef5848d 100644
 +
 +template<class State>
 +void web_brush(State& cpu) {
++    namespace dig = spectrobes::excavation;
 +    auto& r = cpu.R;
 +    const auto pc = r[15], sp = r[13];
 +    uint32_t off;
@@ -558,38 +557,35 @@ index 6689ae0..ef5848d 100644
 +                const auto floor = bus_read_u8(mask+y*256+x);
 +                const auto depth = bus_read_u8(pixel+0xC03C);
 +                const unsigned count = bus_read_u16(0x020BC760);
-+                const int level = bias + weight;
-+                if (floor == depth) {
-+                    if (floor) bus_write_u32(sp+8, 1);
-+                } else if (count < 0xA7FF && depth > level) {
++                const auto change = dig::evaluate(depth, floor, weight, bias, count);
++                if (change.action == dig::Action::contact) {
++                    bus_write_u32(sp+8, 1);
++                } else if (change.action != dig::Action::skip) {
 +                    // Queue the same texture address and RGB555 value. Keep
 +                    // the original code for special effects and particle RNG.
 +                    const auto addrs = bus_read_u32(0x020BC774);
 +                    const auto colors = bus_read_u32(0x020BC764);
 +                    if (!web_ram(addrs,4*(count+1)) || !web_ram(colors,2*(count+1))) break;
-+                    const auto offset = 2*(y*256+x);
-+                    const auto dest = 0x06820000 + 8*(bus_read_u32(ctx+0x27D0)&65535) + offset;
-+                    unsigned color = 0;
-+                    if (level > floor) {
++                    const auto offset = dig::textureOffset(x, y);
++                    const auto handle = bus_read_u32(ctx+0x27D0);
++                    auto entry = dig::clearPixel(handle, offset);
++                    if (change.action == dig::Action::shade) {
 +                        const auto tex = bus_read_u32(ctx+0x27CC);
 +                        const auto info = bus_read_u32(0x02089AF4);
 +                        if (!web_ram(tex,24) || !web_ram(info,122)) break;
 +                        const auto src = tex + bus_read_u32(tex+20) + offset;
 +                        if (!web_ram(src,2)) break;
 +                        const unsigned c = bus_read_u16(src);
-+                        color = (((c&31)*level >> 7)&31) | (((c&992)*level >> 7)&992);
-+                        color |= (bus_read_u16(info+120)>>12) == 6 ? c&31744 :
-+                            ((c&31744)*level >> 7)&31744;
-+                        if (color) color |= 32768;
++                        entry = dig::shadePixel(handle, offset, c, change.depth, bus_read_u16(info+120)>>12);
 +                        const auto counter = uint16_t(bus_read_u16(ctx+r[4])+1);
 +                        bus_write_u16(ctx+r[4],counter);
 +                        spawn = counter > 128;
 +                    }
-+                    bus_write_u8(pixel+0xC03C, std::max(level, int(floor)));
-+                    bus_write_u32(addrs+4*count, dest);
-+                    bus_write_u16(colors+2*count, color);
++                    bus_write_u8(pixel+0xC03C, change.depth);
++                    bus_write_u32(addrs+4*count, 0x06820000 + entry.offset);
++                    bus_write_u16(colors+2*count, entry.color);
 +                    bus_write_u16(0x020BC760, count+1);
-+                    retired += level > floor ? 110 : 40;
++                    retired += change.action == dig::Action::shade ? 110 : 40;
 +                }
 +                r[5] = pixel;
 +                r[8] = x;
@@ -615,7 +611,7 @@ index 6689ae0..ef5848d 100644
 +}
 +
  uint32_t arm9_internal_cost(const Instr& in) {
-@@ -189,12 +642,12 @@ bool arm7_has_internal(const Instr& in) {
+@@ -189,12 +635,12 @@ bool arm7_has_internal(const Instr& in) {
  bool arm7_is_load(armv4t::IrOp op) {
 -    switch (op) {
 -        case armv4t::IrOp::LDR: case armv4t::IrOp::LDRB:
@@ -638,7 +634,7 @@ index 6689ae0..ef5848d 100644
 +    const unsigned index = unsigned(op) - unsigned(Op::LDR);
 +    return index < 14 && loads[index];
  }
-@@ -250,2 +703,18 @@ template<class State> State initial_state() {
+@@ -250,2 +696,18 @@ template<class State> State initial_state() {
 
 +// A fresh slice invalidates the previous deadline. Republish only if
 +// the runtime finds no IRQ, DMA, deferred cycles or debug stops pending.
@@ -657,23 +653,23 @@ index 6689ae0..ef5848d 100644
 +}
 +
  template<class State>
-@@ -292,3 +761,4 @@ static void tier3_run_impl(uint32_t /*entry*/, bool single_step) {
+@@ -292,3 +754,4 @@ static void tier3_run_impl(uint32_t /*entry*/, bool single_step) {
      // per-(cpu, page, generation) amortization this needs.
 -    if (nds_tier3_file_decision(entry_dormant,
 +    // The web player has no coverage consumer. Skip diagnostic work during playback.
 +    if (g_runtime_deep_trace && nds_tier3_file_decision(entry_dormant,
                                  nds_has_bank(entry_pc, entry_thumb ? 1 : 0) !=
-@@ -390,3 +860,3 @@ static void tier3_run_impl(uint32_t /*entry*/, bool single_step) {
+@@ -390,3 +853,3 @@ static void tier3_run_impl(uint32_t /*entry*/, bool single_step) {
          const bool covered = nds_has_bank(pc & ~1u, thumb ? 1 : 0) != 0;
 -        if (pending_entry) {
 +        if (g_runtime_deep_trace && pending_entry) {
              // Resolve the transfer observation held from the previous
-@@ -441,3 +911,3 @@ static void tier3_run_impl(uint32_t /*entry*/, bool single_step) {
+@@ -441,3 +904,3 @@ static void tier3_run_impl(uint32_t /*entry*/, bool single_step) {
          // leave holes in the captured runs.
 -        coverage_note_exec(g_nds_active == NDS_ARM7 ? 1 : 0, pc);
 +        if (g_runtime_deep_trace) coverage_note_exec(g_nds_active == NDS_ARM7 ? 1 : 0, pc);
          live_overlay_note_tier3(g_nds_active, pc);
-@@ -448,14 +918,20 @@ static void tier3_run_impl(uint32_t /*entry*/, bool single_step) {
+@@ -448,14 +911,20 @@ static void tier3_run_impl(uint32_t /*entry*/, bool single_step) {
 
 -        Instr in = thumb
 -            ? armv4t::ThumbDecoder::decode(g_bus.read16(pc & ~1u), pc & ~1u)
@@ -703,12 +699,12 @@ index 6689ae0..ef5848d 100644
 +            r = Interpreter::step(ic, g_bus, in, &cyc);
 +        }
          if (g_nds_active != NDS_ARM9 && thumb &&
-@@ -520,3 +996,3 @@ static void tier3_run_impl(uint32_t /*entry*/, bool single_step) {
+@@ -520,3 +989,3 @@ static void tier3_run_impl(uint32_t /*entry*/, bool single_step) {
          // deadline through its own re-arm site.
 -        const bool poll_after = g_runtime_cycles >= g_nds_fast_limit;
 +        bool poll_after = g_runtime_cycles >= g_nds_fast_limit;
          if (traced) {
-@@ -603,2 +1079,15 @@ static void tier3_run_impl(uint32_t /*entry*/, bool single_step) {
+@@ -603,2 +1072,15 @@ static void tier3_run_impl(uint32_t /*entry*/, bool single_step) {
 
 +        if ((ic.R[15] - 0x0209D080u <= 48u || ic.R[15] == 0x02099AACu ||
 +             ic.R[15] == 0x02099D28u || ic.R[15] == 0x02099E48u ||
@@ -724,7 +720,7 @@ index 6689ae0..ef5848d 100644
 +        }
 +
          // Deliver a pending IRQ to the interpreted CPU (vectors to the BIOS
-@@ -677,3 +1166,19 @@ static void tier3_selected(uint32_t pc, bool single_step) {
+@@ -677,3 +1159,19 @@ static void tier3_selected(uint32_t pc, bool single_step) {
  }
 -void tier3_run(uint32_t pc) { tier3_selected(pc, false); }
 +// Generated separately so adding these two routines does not reorder the

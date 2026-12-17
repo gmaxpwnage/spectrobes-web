@@ -14,6 +14,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: actions/configure-pages@v5
+      - name: Test recovered game logic
+        run: |
+          g++ -std=c++17 -Wall -Wextra -pedantic tests/excavation.cpp -o "$RUNNER_TEMP/excavation"
+          "$RUNNER_TEMP/excavation"
+          g++ -std=c++17 -Wall -Wextra -pedantic tests/runtime.cpp -o "$RUNNER_TEMP/runtime"
+          "$RUNNER_TEMP/runtime"
       - name: Verify browser package
         run: |
           sha256sum -c web-assets.sha256

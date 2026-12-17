@@ -4,6 +4,10 @@
 
 The browser runs ndsrecomp’s generated ARM9 and ARM7 code banks, interpreter, and software renderer in a dedicated Web Worker. The player samples the latest keyboard and pointer input before each frame and keeps only one frame in flight. The main thread handles Canvas and Web Audio. Browser storage keeps the cartridge save on the same origin. Clearing site data removes that save. Wireless play is disabled.
 
+## Decompilation
+
+The [reconstruction log](docs/decompilation.md) tracks recovered functions, ARM9 addresses, tests and outstanding work. Handwritten C++ in `game/` runs independently of the player. The web build currently uses portions of the excavation module alongside ndsrecomp. Run the native tests without a ROM or DS runtime using the commands in the log.
+
 ## Source and deployment
 
 The port targets [ndsrecomp commit 1071ea7](https://github.com/RetroPortingToolKit/ndsrecomp/tree/1071ea7286af3ebf04912fcbf1019307c07cc3b1) with Emscripten 4.0.23. The port directory contains the engine patch and cartridge-specific generation and packaging tools. Each push to main verifies the generated web assets and deploys the site directory to GitHub Pages through Actions. The workflow needs no ROM or build secret.

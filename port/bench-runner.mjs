@@ -4,11 +4,15 @@ import { gunzipSync } from "node:zlib";
 import createRunner from "../site/spectrobes.mjs";
 
 const rom = readFileSync(process.argv[2]);
-const pack = readFileSync("site/spectrobes.pack");
-const key = createHash("sha256").update(rom).digest();
-const decipher = createDecipheriv("aes-256-gcm", key, pack.subarray(0,12));
-decipher.setAuthTag(pack.subarray(-16));
-const wasmBinary = gunzipSync(Buffer.concat([decipher.update(pack.subarray(12,-16)), decipher.final()]));
+function loadEngine() {
+  if (process.env.SPECTROBES_WASM) return readFileSync(process.env.SPECTROBES_WASM);
+  const pack = readFileSync("site/spectrobes.pack");
+  const key = createHash("sha256").update(rom).digest();
+  const decipher = createDecipheriv("aes-256-gcm", key, pack.subarray(0,12));
+  decipher.setAuthTag(pack.subarray(-16));
+  return gunzipSync(Buffer.concat([decipher.update(pack.subarray(12,-16)), decipher.final()]));
+}
+const wasmBinary = loadEngine();
 export const runner = await createRunner({wasmBinary, noInitialRun:true, print() {}, printErr() {}});
 runner.FS.writeFile("/game.nds", rom);
 runner.FS.writeFile("/game.toml", readFileSync("site/game.toml"));

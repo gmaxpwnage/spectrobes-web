@@ -4,6 +4,7 @@ import struct, subprocess
 from ndspy.rom import NintendoDSRom
 from particles import brush_guards, compile_particles
 import argparse
+from shutil import copytree
 
 parser = argparse.ArgumentParser(description="Generate Spectrobes and FreeBIOS banks")
 for arg in ("rom", "engine", "recompiler", "output"):
@@ -15,6 +16,9 @@ if sha1(rom.read_bytes()).hexdigest() != "114121829efdb64d4cc8cb178f0af1a32cdfe3
 w.mkdir(parents=True, exist_ok=True)
 if (w / "banks").exists() and any((w / "banks").iterdir()):
     parser.error("choose a fresh output directory so stale bank shards cannot be linked")
+
+copytree(Path(__file__).resolve().parents[1] / "game", repo / "runner/src/game",
+         dirs_exist_ok=True)
 
 r=NintendoDSRom.fromFile(rom)
 for d in ['banks','images','bios']:

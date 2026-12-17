@@ -1,0 +1,259 @@
+# Spectrobes USA reconstruction
+
+The goal is readable, behaviorally equivalent source. Names are descriptive working names. No original symbols or byte-for-byte compiler match are claimed. Track each function by CPU, overlay and entry address because overlays share addresses.
+
+## Source boundaries
+
+- `game/` contains portable game logic grouped by subsystem. Pass arrays, values and callbacks here. Keep guest addresses, registers, timing, rendering APIs and browser state outside.
+- `port/` owns ROM validation, code generation and the DS adapter. The generator copies the game headers into the build tree. Refresh that copy after header edits on incremental builds. The guarded loops in `web.patch` preserve suspension points for interrupts and snapshots.
+- `tests/` runs native logic directly. Only the optional comparison uses an ARM emulator as an independent reference. Keep ROM bytes, disassemblies, saves and generated banks local.
+- `site/` is the released browser player. Its package is versioned separately from experimental source builds.
+
+## Cartridge map
+
+The USA cartridge has three resident ARM9 sections and three ARM7 sections. All 12 ARM9 overlays share base 020957E0. ARM7 has no overlays. Run `python tools/map_overlays.py Spectrobes.nds` with ndspy for the full sequence label list. Add `--overlay 5` to trace direct and indirect pointers to candidate ARM literal loads. These references are leads, not verified function entries. The scan misses computed addresses and Thumb instructions.
+
+| Overlay | Areas suggested by embedded sequence labels |
+| --- | --- |
+| 0 | P6 events and FossExp |
+| 1 | Map, movie, planet selection, battle briefing |
+| 2 | VR room, communication, minerals, environment, mutation and parts |
+| 3 | Shops and pictorial viewer |
+| 4 | Battle |
+| 5 | Excavation, awakening, name entry |
+| 6 | Title, copyright, cards, backups, lab, mobile, cubes, credits, language |
+| 7 | Item and name selection, battle setup, wireless menus |
+| 8 | Team selection, results, score and Spectrobe viewers |
+| 9 | Ultimate |
+| 10 | Launcher |
+| 11 | Wi-Fi and utilities |
+
+Resident code includes the random generator at 02007A88 and the angle routine at 02039E04. See `game/random.hpp` and `game/angles.hpp`. Their tests exercise the inputs used by excavation. The arctangent and sine/cosine tables come from 02073580 and 0206F47C in the user's cartridge.
+
+## Resident camera and scene management
+
+The portable [camera](../game/camera.hpp) takes a 4×3 view matrix, 4×4 projection and cached inverse view-projection matrix in row-vector order. All use 12 fractional bits. Projection at 0202EC4C applies the view first, truncates, applies the projection and rounds the perspective divide. Picking at 0202E9B4 maps a touch into a ray with separate near and far endpoints. The viewport at 0208D010 has inclusive bottom-left bounds. Touch coordinates count down from the top. Both paths return coordinates even outside the viewport.
+
+The [camera builder](../game/camera_builder.hpp) constructs a view from eye, up and target vectors. Set either projection, then call `build(viewport, camera)`. Changing the view or projection invalidates its inverse and the combined inverse. Changing only the viewport reuses both. A failed build leaves the output untouched.
+
+| ARM9 | Recovered operation |
+| --- | --- |
+| 0203C2F8, 02039638 | Look-at basis and fixed-point normalization |
+| 0203C490, 0203C78C | Orthographic and perspective projection with scale |
+| 0203886C | Affine view inverse with different rounding for the first row of minors |
+| 0202B59C | Projection inverse by Gauss-Jordan elimination with partial pivoting |
+| 0202B3F4 | Multiply inverse projection by inverse view |
+
+The construction tests execute the original constructors and invalidate the cache at 0208D06C. They compare every element of the view, projection and combined inverse for 256 generated setups across four scales. Separate projection and picking tests supply matrices at 0208CFBC, 0208CF78 and 0208D170. The harness supplies division and square root results through DS registers. The native debris code treats an out-of-field projected point as blocked for memory safety. Only in-field collisions have been compared.
+
+The [scene manager](../game/scene_manager.hpp) checks the four overlay slots at 02084548 before dispatch (020078EC, 02010AF0). Resident handlers have the high bit set. The global stack at 020896B0 and local stack at 0208928C share [stack operations](../game/scene_stack.hpp) at 02010CA0–02010E9C. Each frame holds an identifier, handler, context and step. Step 0x7FFFFFFF requests teardown before removal at 02010BC0. Native code protects the idle frame and ignores unknown steps. The ARM callers assume valid indexes.
+
+### Overlay 5 scene routes
+
+| Sequence | Dispatcher | Entry | Normal updates | Teardown |
+| --- | --- | --- | --- | --- |
+| Scratch | 020958A8 | 020958E8 | Steps 1–8 via 020AFAF0 | 020964B8, also step 9 |
+| WakeUp | 020A1CE4 | 020A231C | 020A2724, 020A2690, 020A25D0 | 020A27DC |
+| NameEntry | 020A1CA4 | 020A1E84 | 020A25D0 | 020A27DC |
+| WifiNameEntry | 020A1C64 | 020A1D24 | 020A2510 | 020A27DC |
+
+[Handler selection](../game/excavation/scenes.hpp) routes 13 normal update slots to 12 distinct [frame updates](../game/excavation/scene_update.hpp). WakeUp step 3 shares the name updater. Scratch allocates 0x16C2C bytes and WakeUp allocates 0x35C0 bytes when given a null context. Each resets the local stack and pushes fade-out, active and fade-in in that order.
+
+Scratch step 2 at 020961E8 reads the tool, updates the field, then checks status 15 before completion. A result can start on the same frame as the final digging draw. The stage entry functions at 02095824 and 020957E0 replace the current local task. Stages 6 and 7 advance their tasks after drawing. At counter 9 the stage 6 task (02096610) sets bit 1 on eleven sprites and starts stage 7 at counter 2. The stage 7 task (020965BC) pops only at counter 6 with A or a tap. Stage 8 uses an unconditional pop at 020965B0.
+
+The [awakening update](../game/excavation/awakening.hpp) at 020A7700 runs at the `wakeInput` call in WakeUp step 1. The ready word gates phase updates. Phase 0 enables B and the cancel rectangle (x 222–253, y 2–33) on tick 60. Phase 6 pops the active task after 40 ticks. Phase 2 expands a four-byte save record, keeping just the low flag bit, and changes six sprite flags. Phase 3 releases one resource followed by nine indexed resources.
+
+The [update comparisons](../tests/update_reference.py) check 2,000 scene paths and 504 awakening cases. They compare ordered service calls and selected state writes. The awakening phase function is compared separately. The ROM-free tests also exercise consecutive frames through the result and cancel paths.
+
+### Scratch field and menus
+
+[ScratchState](../game/excavation/scratch.hpp) owns the current step, tool and result tasks. [FieldUI](../game/excavation/field_ui.hpp) holds the clock, input, panel and dialog state. The caller supplies pressed keys and touch flags for each frame. The release event uses the earlier coordinate pair at touch +20. A tap uses the pair at +40. The [service callbacks](../game/excavation/operations.hpp) cover remaining platform and gameplay calls, including sprite allocation, sound, HUD updates and individual tool startup and shutdown.
+
+| ARM9 | Recovered behavior |
+| --- | --- |
+| 0209D86C | After fade-in, advance the clock, update the HUD, read the toolbar and rotate the background by 256 angle units |
+| 020A156C | Add 167 ten-thousandths per tick, discard overshoot on rollover and cap the display at 99 minutes 59.99 seconds |
+| 020A185C | Generate the affine background coefficients and offsets using the cartridge sine and cosine table |
+| 020A06A4, 020A0ED0 | Check six inclusive touch rectangles in order. The finish button wins the shared row at y = 173 |
+| 0209D734, 020A065C | Slide nine icons by eight pixels per tick for 22 ticks. The clock continues while the panel is open |
+| 020A02C4, 020A05D8, 020A0584 | Select an available tool, move its drag sprite, and assign a shortcut on release unless another slot already contains that tool |
+| 020A09C8, 020A0C60, 020A0C00 | Switch tools, reset tool-specific work areas and locate the active shortcut. The halfword at +0x16A80 is the active tool index |
+| 0209F478, 0209D59C | Exit dialog. Resume returns to the previous step, or to digging when opened from the tool panel. Confirming exit enters step 8 |
+| 0209F384, 0209D3A4 | Finish dialog. Confirmation calls 0209F2C0 below 95%, 0209F218 at 95–99% and 0209F170 at 100% |
+
+The [field comparison harness](../tests/field_ui_reference.py) supplies synthetic sprite records and checks timer digits, background registers, slide and drag positions, assigned tools, shortcut highlights and dialog flags. Individual sprite artwork and most resource operations remain outside the comparison. A separate 48-frame native test opens the panel, drags tool 8 to the middle shortcut and closes the panel.
+
+### Awakening and naming
+
+[AwakeningSession](../game/excavation/awakening_session.hpp) joins selection, listening, reveal and name entry. The host supplies the 99 inventory records, model status flags, a fossil descriptor, signed microphone buffers, keyboard tables and the name filter list. The ROM-free integration test starts at a populated carousel and exercises both cancellation and a successful swipe through naming and back to selection. Resource loading, actual save storage, capture hardware and rendering still need platform services.
+
+| ARM9 | Recovered operation |
+| --- | --- |
+| 020A8B84, 020A8C70, 020A91B4, 020A9448, 020A9988 | [Carousel](../game/excavation/fossil_carousel.hpp) input, 99-slot wrap, scroll bar, hints and upward swipe |
+| 020A88EC, 020A89C4, 020A5B30 | Selection transitions and model animation gate |
+| 020AF124, 020A4958 | [Voice meter](../game/excavation/voice_meter.hpp) uses the largest signed sample strictly between 1024 and 6144, subtracts 1024 and averages eight peaks |
+| 020A50E4, 020A4EE0, 020A47D4 | Sustain a matching band continuously for 60 or 90 ticks. Bits 6–8 of the descriptor choose the target window. The attempt expires at 1800 ticks |
+| 020A4594, 020A4E9C | Timed mode evaluates the smoothed level at tick 300. Below nine pixels counts as silence |
+| 020A35E4, 020A49BC, 020A43A4 | [Voice scene](../game/excavation/voice_scene.hpp) covers twelve phases, switching modes, hints, reveal, cancellation and the naming handoff |
+| 020ACDE0, 020AE5B4, 020AE2E4, 020ADAB8 | [Keyboard](../game/excavation/name_keyboard.hpp) touch and button input, five pages, shift, glyph conversion, bounded editing and submit eligibility |
+| 02022EE0–0202319C | [Name filter](../game/name_filter.hpp) keeps specified glyph ranges, folds equivalent characters and checks whole entries |
+| 020AA54C, 020AA430, 020AF040, 020AED24 | [Name entry](../game/excavation/name_entry.hpp) handles awakened, renamed and wireless records, rejection, cancellation and return |
+
+The differential harness runs 588 carousel cases, 128 profile and variant combinations, 725 listening and reveal cases, 2,460 keyboard cases, 1,120 name validation cases and 276 name-entry paths. These are synthetic state and service comparisons. The full multi-frame session is a native test, not a cartridge replay. The browser player has not been switched to these modules.
+
+The [transition callbacks](../game/excavation/transition.hpp) run in reverse push order. Scratch uses 020967B4, 02096704 and 02096714. WakeUp uses 020A2924, 020A2874 and 020A2884. Each screen changes by one level per tick. The fade callback pops only if both levels were at the target on entry. The active callback sets the word at +0x16C24 or +0x35B8.
+
+The transition tests run the original null-context initialization branches with a test allocator. They preserve context assignment, parent step advancement, local stack reset and callback registration while skipping unrelated subsystem calls. The driver initiates exit at tick 35 to exercise both fades.
+
+## ARM9 overlay 5 — excavation
+
+ASUE overlay base is `0x020957E0`. Addresses below are RAM addresses. The original context holds soil at +0xC03C and a mask pointer at +0x1683C. The soil has 224 × 192 bytes. The mask and texture have 256 columns, of which 224 are visible. Texture offsets count bytes. Transparent pixels are zero.
+
+| Entry | Recovered source | Reference check | Web source integration |
+| --- | --- | --- | --- |
+| 020996CC | stroke.hpp · stroke | 128 synthetic and 450 circular segments | Standalone |
+| 02099A08 | stamp.hpp · stamp | 384 direct calls and all interpolated stamps | Shared pixel decisions, original control flow |
+| 02099CE8 | brush.hpp · brushDepth | 128 calls with synthetic weights | Original row adapter still active |
+| 02099BB0 (inside stamp) | debris.hpp · scatter | All 225 brush directions with fixed camera | Standalone |
+| 0209CD24 | debris.hpp · advance | 32 frames with test projection | Generated code |
+| 0209CF38 | debris.hpp · launch | 257 launches including pool exhaustion | Guarded slot scan |
+| 0209CFBC | debris.hpp · initialize | 4 seeds, all slots and final RNG state | Standalone |
+| 0209D058 | field.hpp · progress | 8 calls including empty and complete masks | Shared scan inside 0209D080, outer loop and division still run on DS |
+| 0209D0F4 | field.hpp · initialize | 8 calls including queue contents | Standalone |
+| 0209D178 | stamp.hpp · clearPixel | Ordered writes through stamps | Shared entry calculation |
+| 0209D1F0 | stamp.hpp · shadePixel | Ordered writes through stamps | Shared entry calculation |
+| 0209D2A8 | field.hpp · shade | 4,096 calls | Shared by stamp adapter |
+| 0209D334 | field.hpp · textureOffset | Indirectly checked through initialization | Shared by stamp adapter |
+| 0209D340 | field.hpp · maskAt | Indirectly checked through initialization | Standalone |
+
+Progress counts only nonzero mask entries. Soil at or below the mask height is uncovered. The complete case returns 100 even with no eligible cells. Otherwise the game divides 100 times the uncovered count by the total using 0205EEF0. Its final check for an incomplete result of 100 is unreachable for these bounded integers.
+
+Brush weights start at 020B0084 + 225 × tool index. A nonzero weight subtracts from the soil height unless the soil already meets or falls below the mask. In that branch the ARM code samples the mask at the local brush column. The maximum starts at zero. The native routine folds the original two passes together and assumes ordinary screen coordinates. It reproduces the return value, omitting scratch stack writes.
+
+### Stroke and texture pipeline
+
+The input structure at 02089BD4 stores two coordinate pairs at +20 and +40 decimal. The game walks the longer axis in ascending order, choosing Y on ties. It includes both endpoints. Each step samples the updated soil before applying another stamp. Tool strength and contact values are halfwords at 020AFB20 and 020AFB18 respectively. The total contact value wraps at 16 bits.
+
+Stamps skip changes at 43,007 queued writes, but still register contact on already-exposed nonzero cells. Clearing a cell queues transparent black. Other changes shade the original texture and increment the halfword at context +0x16A88. On the 129th shaded write the counter resets and requests debris. The native callback records the cell and depth. The original handles projection, velocity and allocation in the browser.
+
+The upload count is at 020BC760. Address and color arrays are referenced by 020BC774 and 020BC764. Native entries pair a bank-relative byte offset with a color. The adapter adds 06820000 and writes the separate arrays in order. It retains device deadlines and bus access checks.
+
+### Debris lifecycle
+
+`game/excavation/excavation.hpp` connects touch strokes, particle launches, motion and progress. A caller supplies camera transforms, the two angle tables, and field and upload buffers. The native module can run without the player. The browser still uses the guarded adapter and generated code.
+
+The pool starts at context +0x983C and holds 256 records of 40 bytes. Each slot retains its initial spin and orientation between launches. The first free slot receives the new position and velocity. Settled particles remain allocated. A collision blocks sideways movement first, then checks the original column before settling. When airborne, rotation Z uses the Y spin value. The vertical speed uses a double subtraction followed by truncation toward zero.
+
+## ARM9 overlay 6 — boot and title
+
+The title runs two independent state machines. The sprite handler at context offset `0xB18` runs before the model handler at `0x1C84`. The sprite handler can enable the touch prompt in time for the model handler to accept input on that frame. The title also has a local task stack for fades, logos and asynchronous save checks.
+
+| USA entry | Recovered behavior |
+| --- | --- |
+| 02098A18, 02098A98, 02098A58 | [Scene routes](../game/title/scene.hpp) for Copyright, Title and TitleMenu with common update and teardown destinations |
+| 020992AC, 020995E4, 02099654, 02099710, 02099DE0 | Initial stack, save status, warning branch and three timed logo pages |
+| 020A478C, 020A482C | [Dual-screen fades](../game/brightness.hpp) preserve mode bits and pop on the tick after both screens reach their endpoint |
+| 0209A088, 0209A0E4, 0209AAB4, 0209AB80, 0209ACB4 | Request changes, three checks and selection of two or three menu items based on save and backup state |
+| 020A1720, 020A22B0, 020A2198, 020A20D8 | [Intro](../game/title/intro.hpp) moves five sprites, flashes and crossfades for 95 ticks from the tested starting positions |
+| 0209DFB0, 0209F3C8 | [Controller](../game/title/controller.hpp) routes the 15 stage entries and initializes model resources and menu state |
+| 02098814–02098924 | [Slot hit test](../game/title/menu_input.hpp) projects a center and offset corner with the recovered camera. Native tests cover inclusive lower and exclusive upper bounds and zero-size rectangles |
+| 0209E95C, 0209E544, 0209E480, 0209E3B4 | [Prompt](../game/title/prompt.hpp) reveal, timeout, touch or A/Start confirmation, model transforms and transitions |
+| 0209EBDC, 0209DF08, 0209DE08, 0209DDD0, 0209F1C0, 0209F348 | [Menu input](../game/title/menu_input.hpp) tap, swipe, held direction, confirmation, rotation, settling and focus |
+| 0209E1C0, 020A01BC, 0209F8FC, 0209DFFC–0209E1BC | [Menu](../game/title/menu.hpp) page links, slot offsets, binary angles, dialog choices and exit |
+
+The prompt starts at 800,000 and loses 167 units per inactive tick. Timeout takes precedence over a simultaneous touch. A swipe requires more than 35 pixels of horizontal displacement. A release within 20 pixels of the starting point on both axes can select an item. The gap between these thresholds allows a gesture to cancel without selecting or turning.
+
+[Overlay 6 comparisons](../tests/title_reference.py) cover 445 normal logo frames, 720 save-check paths, 570 intro frames, 768 prompt and scaling updates and 2,989 menu frames. The harness loads overlay 6 into a fresh ARM machine because it shares code addresses with overlay 5. The native integration test runs from a simulated successful save read through the prompt to a completed D-pad turn.
+
+### Dialogs, calibration and scene transitions
+
+| USA entry | Recovered behavior |
+| --- | --- |
+| 0209CD54, 0209D964, 0209D630, 0209D414 | [Dialogs](../game/title/dialog.hpp) with three message sequences, a blinking pointer, selection and confirmation |
+| 0209D32C, 0209D0A0, 0209CF7C, 0209CD80 | Timestamp recording, save setup, dismissal and alternate selection |
+| 0209B408, 0209A1B4, 0209A42C, 0209A630, 0209A78C, 0209A9EC | [Local tasks](../game/title/scene.hpp) handle write progress, error notices, an optional reward for event 169 and backup completion |
+| 0209B6F0, 0209BB90, 0209C270, 0209C444, 0209C850 | [Microphone options](../game/title/options.hpp) with four gain settings, drag and D-pad input, animated slider segments and exit flash |
+| 0209CD04, 0209CC6C, 0209C94C, 0209C920 | [Calibration](../game/title/calibration.hpp) capture lifecycle and level masks. Compared with awakening, calibration rejects peaks below 1024 after baseline subtraction and before averaging |
+| 02099330, 020993A8, 02098348, 02099C6C | [Scene lifecycle](../game/title/lifecycle.hpp) saves and restores the display, runs the local stack, resolves destinations and releases scene resources |
+
+The table at 020D8CD8 supplies the destination for each page and index. The descriptors below contain an overlay ID and handler. The title loads their associated arguments from 020E0B54. The selected route is latched separately from the currently highlighted index. When the stack finishes without a selection, the resident links at 02089BD0 and 02089BCC determine the next scene.
+
+| Descriptor | Overlay | Handler | Sequence |
+| --- | --- | --- | --- |
+| 02074EC0 | 1 | 020B03F4 | Movie |
+| 02074F38 | 1 | 02096E80 | Map |
+| 02074740 | 10 | 02095B94 | Launcher |
+| 0207477C | 11 | 020A8138 | WiFiUtil |
+
+[Presentation](../game/title/presentation.hpp) connects the title's input, capture and model passes to a host camera and renderer. Keep one instance per title scene. A frame first uses the carousel centers from the last draw to test the pen. Each layer then gets its own transform. The shared model is repositioned separately for every slot, so the host must consume or copy its pose during the draw callback.
+
+| ARM9 addresses | Recovered behavior |
+| --- | --- |
+| 0209AEC0, 0209B174, 0209B230, 02012750 | [Backup roster](../game/title/backup.hpp) counts occupied records and compares the initial pair with two seven-code-unit names supplied by the host |
+| 020966F8, 02096B60, 02096D80, 02097210, 0209735C | [Capture](../game/title/capture.hpp) schedules bank D capture, texture copies and display changes. A forced capture can remain ready after an animation |
+| 020975F4–020980DC | [Tile grid](../game/title/tile_grid.hpp) advances ripple, collapse, spin and press on 15 columns and 11 rows |
+| 0209F9FC, 020197CC, 020381B0–02038284 | [Model view](../game/title/model_view.hpp) computes carousel centers, visibility, rotation, scale and position for each draw |
+
+The additional comparisons exercise 1,600 dialog updates, 1,000 follow-up tasks, 1,152 completion and destination paths, 32 display restoration paths, 768 calibration frames and 1,280 gain slider frames. The calibration test seeds the peak history directly for levels 1–4 to exercise all 192 mask layouts. The dialog harness checks message IDs, sound order, stage transitions, pointer positions, blending and model visibility. It supplies synthetic storage results. The native tests also run through reward collection and a gain change followed by a return to the carousel.
+
+The [ROM-free title replay](../tests/title_replay.hpp) exercises two paths into the opening movie. With no save, it confirms the initial selection. With a save, it rotates to slot zero, confirms the dialog and waits for a simulated write. Both paths run the real transition state machines in the portable code. The cartridge comparisons separately check 1,600 calibration replay frames, 1,535 roster cases, 1,612 grid frames, 757 capture steps, 1,469 model transforms, 640 independent projected touches and 684 touches with calculated centers.
+
+## ARM9 overlay 1 — movies and map exits
+
+[Movie](../game/movie.hpp) recovers the update at 020B0434, local fade and skip tasks at 020B1020–020B126C, and mono and stereo scheduling at 020B0868 and 020B056C. The three VXDS headers give 256 × 192, 24 frames per second and 48 kHz mono audio. The stereo branch is tested with synthetic packets. The scheduler prebuffers four frames, uses 128-sample blocks and permits a single skipped frame when the audio queue runs low. The host supplies decoded packets and waits for device clocks.
+
+| Saved scene | Clip | Completion |
+| --- | --- | --- |
+| 0 | Opening | Planet selection at 020B15CC |
+| 17 | Demo, skippable with A or Start | Title at 02098A98 |
+| 20 | In-game | Map at 02096E80, after setting scene 14, position and heading |
+| Other | In-game | Resident fallback |
+
+The [map frame](../game/map/scene.hpp) at 0209708C runs local tasks before camera and field passes, then schedules layer changes and buffer submission. [Map transitions](../game/map/transition.hpp) cover the exit switch at 02097244 and the music and display tail through 02097C40. The exit code and the saved scene ID are different fields. For example, exit 19 saves scene 20 and runs the in-game movie. Exit 4 saves scene 6 and selects the excavation descriptor at 02074C2C in overlay 5. Exits 3 and 11 wait out a counter, then call 02097CDC. Scripted encounters use ten map-specific presets. Map 157 enters the briefing at 020BEB3C, while the ordinary battle descriptor at 02074E48 enters overlay 4 at 02095998. Exit 20 uses a separate overlay 4 entry at 02095934.
+
+[Movie tests](../tests/movie_reference.py) compare 1,956 frames with the original local task stack. [Map tests](../tests/map_reference.py) compare 3,072 exit cases, including callback order, display layer flags, buffer submission, saved pose, object records, encounter setup and deferred music. Map rendering and local tasks are stubbed for these tests.
+
+These comparisons check selected state fields and service calls. GPU output, video decompression, physical storage, asset binding, device initialization, sound and parts of sprite handling remain external. The browser player still uses the existing execution path.
+
+## Verification
+
+From the repository root on Linux, with a C++17 compiler, run the ROM-free tests.
+
+```sh
+testdir=$(mktemp -d)
+c++ -std=c++17 -Wall -Wextra -pedantic tests/excavation.cpp -o "$testdir/excavation"
+"$testdir/excavation"
+c++ -std=c++17 -Wall -Wextra -pedantic tests/runtime.cpp -o "$testdir/runtime"
+"$testdir/runtime"
+```
+
+For differential tests install ndspy 4.2.0 and unicorn 2.1.4 in a local Python environment. The harness loads only the local cartridge and the test library. It uses deterministic synthetic inputs and compares returned values, soil bytes and queued writes. Run with assertions enabled.
+
+```sh
+c++ -std=c++17 -fPIC -shared -DREFERENCE_TEST tests/excavation.cpp -o "$testdir/field.so"
+python3 tests/compare_excavation.py Spectrobes.nds "$testdir/field.so"
+c++ -std=c++17 -fPIC -shared -DREFERENCE_TEST tests/runtime.cpp -o "$testdir/runtime.so"
+python3 tests/compare_runtime.py Spectrobes.nds "$testdir/runtime.so"
+```
+
+On Windows with LLVM-MinGW use `clang++ -std=c++17 -static -shared -DREFERENCE_TEST tests/excavation.cpp -o build/field.dll "-Wl,--export-all-symbols"` and pass the DLL to the same Python script. Repeat with `tests/runtime.cpp`, `build/runtime.dll` and `tests/compare_runtime.py`.
+
+For a local player build with compatible JavaScript glue, set `SPECTROBES_WASM` to the candidate WASM path when running the README benchmarks. Leave it unset to test the released package. The first extraction reproduced the release title video and audio hashes. Its initialized data differed only in the embedded revision and indirect call signatures matched. Existing whole-memory snapshots still require a restore and replay check before sharing a cache key.
+
+The comparison also runs two revolutions at each of five radii for each of three cartridge tools on a synthetic field. Each of 450 segments carries soil and debris count forward. It checks return values, every soil byte, ordered texture destinations and colors, and debris triggers. This replay skips from 02099BBC to 02099C60 after the counter reset. Separate tests compare launches and motion using the original ARM9 camera routines with orthographic test matrices. Rendering remains outside these tests.
+
+## Next session
+
+Verify the integrated title replay against a recording with real save responses, camera state and device events before enabling native dispatch. Use the sequence in [title_replay.hpp](../tests/title_replay.hpp) as the starting point. The test supplies a successful storage response and a generated trigonometry table. The cartridge model comparisons use the table at 0206F47C.
+
+For a mismatch, check the first divergent frame in this order.
+
+- Compare the local task, model stage, sprite stage and dialog phase before the frame.
+- Check the selected slot, brightness and capture flags after input. The capture-ready flag and the animation-complete flag have different meanings.
+- Compare the previous frame's hit centers, then each submitted layer's rotation, scale and position. Save one copy of the shared layer per submission.
+- On exit, compare the latched selection, descriptor and argument before unloading the overlay.
+
+1. Trace the callers that choose camera poses and clipping planes. Compare the reconstructed matrices with captures from gameplay.
+2. Trace the HUD and sprite updates at 020A0970 and 020A0188, the remaining tool-specific callbacks and the resource services in the awakening session. Investigate the consumer of settled particles before assigning a lifetime.
+3. Switch complete calls to native execution where no intermediate device event is observable. Preserve the resumable path for mid-call snapshots. Verify slot restoration, audio and rapid circles before packaging.
+4. Follow the map tasks that produce exit requests at field offset 0x4896. Trace the two overlay 4 entries and the briefing handoff. Compare the opening movie to planet selection and the demo loop with recorded frame timing.
