@@ -6,7 +6,7 @@
 #include "camera.hpp"
 #include "turns.hpp"
 #include "unit.hpp"
-#include "records.hpp"
+#include "contacts.hpp"
 #include <vector>
 
 namespace spectrobes::battle {
@@ -74,8 +74,8 @@ enum class Pass {
     updateUnits, updateAuxiliary, updateActors, animateSprites, update1BE0C,
     moveUnits, moveActors, separateUnits, actorContacts, unitScripts,
     auxiliaryScripts, actorScripts, publishUnits, publishAuxiliary, publishActors,
-    submitSprites, update1BBA8, finishUnits, finishAuxiliary, drawActors,
-    finishSprites, endSprites, update1BEC8, endCamera, camera,
+    submitSprites, update1BBA8, finishUnits, finishAuxiliary, finishActors,
+    finishSprites, endSprites, update1BEC8, advanceAnimations, camera,
     resetGeometry, resetState, finishCamera, flush
 };
 
@@ -83,6 +83,18 @@ struct Scene {
     Controls controls;
     uint16_t argument = 0, previousCombo = 0;
     uint32_t seed = 0;
+    uint8_t randomWord = 0, randomSlot = 0;
+
+    // 0209E678. Cycle through the six party slots and the sixteen
+    // words at 020C0FBC independently. Both indices survive a resume.
+    uint32_t random(uint32_t word) {
+        const auto& unit = units[randomSlot];
+        const auto hp = combat.teams[randomSlot / 3].hp[randomSlot % 3];
+        seed += word + hp + (((unit.center.x >> 8) + (unit.center.y >> 8)) & 255);
+        randomWord = (randomWord + 1) & 15;
+        randomSlot = (randomSlot + 1) % 6;
+        return seed;
+    }
     bool allocated = false;
     Combat combat;
     Records records;
@@ -90,6 +102,18 @@ struct Scene {
     std::array<Turns, 2> turns{};
     CameraRig camera;
     Arena arena;
+    // 0209792C. Child spawns reuse slots, so a callback cannot invalidate
+    // the object currently being updated.
+    static constexpr unsigned actorCount = 48;
+    std::vector<Actor> actors = std::vector<Actor>(actorCount);
+
+    // 020A0A64. Retiring actors remain allocated until the finish pass.
+    int freeActor() const {
+        for (unsigned i = 0; i < actors.size(); ++i)
+            if (!actors[i].present) return int(i);
+        return -1;
+    }
+
     std::vector<Unit> units = std::vector<Unit>(6);
     bool scripted = false, resultsView = false;
     bool interrupted = false, secondField = false;
@@ -113,9 +137,12 @@ struct Scene {
         if (!(argument & 2)) {
             combat.timer = combat.elapsed = {};
             seed = 0x87654321;
+            randomWord = randomSlot = 0;
         }
         turns = {};
+        actors.assign(actorCount, Actor{});
         units.assign(6, Unit{});
+        for (unsigned i = 0; i < units.size(); ++i) units[i].side = i / 3;
         for (unsigned side = 0; side < 2; ++side) {
             auto& pad = actions[side];
             if (!(argument & 2)) {
@@ -207,7 +234,13 @@ struct Scene {
         if (combat.phase == Phase::fade) {
             if (fadeScreens(top, bottom, 31)) host.nextStep();
         } else {
+            // The result handler changes the leader's action flags before
+            // requesting a victory pose. These are shared with the scripts.
+            auto& leader = units[3 * combat.local];
+            auto& team = combat.teams[combat.local];
+            team.effects = leader.effects;
             combat.tick(host);
+            leader.effects = team.effects;
             if (combat.phase == Phase::result) resultsView = true;
         }
     }
@@ -248,6 +281,28 @@ struct Scene {
     }
 
     template<class Host>
+    void updateActors(Pass pass, Host& host) {
+        for (unsigned i = 0; i < actors.size(); ++i) {
+            auto& actor = actors[i];
+            if (pass == Pass::finishActors) {
+                actor.finish(host);
+                continue;
+            }
+            if (!actor.active()) continue;
+            switch (pass) {
+                case Pass::updateActors:
+                    host.control(i, actor);
+                    actor.countdown();
+                    break;
+                case Pass::moveActors: actor.move(arena, host.movementTables()); break;
+                case Pass::actorScripts: actor.runScript(units, host.actorScript(i)); break;
+                case Pass::publishActors: actor.publish(arena); break;
+                default: break;
+            }
+        }
+    }
+
+    template<class Host>
     void tick(Host& host) {
         frame(host, [&] { update(host); }, [&](Pass pass) {
             switch (pass) {
@@ -268,6 +323,13 @@ struct Scene {
                 case Pass::updateUnits: case Pass::moveUnits: case Pass::unitScripts:
                 case Pass::publishUnits: case Pass::finishUnits:
                     updateUnits(pass, host);
+                    break;
+                case Pass::updateActors: case Pass::moveActors: case Pass::actorScripts:
+                case Pass::publishActors: case Pass::finishActors:
+                    updateActors(pass, host);
+                    break;
+                case Pass::actorContacts:
+                    resolveContacts(actors, units, combat, records, host);
                     break;
                 case Pass::separateUnits:
                     separate(units, host.movementTables());
@@ -324,8 +386,8 @@ struct Scene {
         if (combat.flags & 2) run(P::actorContacts);
         for (auto pass : {P::unitScripts, P::auxiliaryScripts, P::actorScripts, P::publishUnits,
                           P::publishAuxiliary, P::publishActors, P::submitSprites, P::update1BBA8,
-                          P::finishUnits, P::finishAuxiliary, P::drawActors, P::finishSprites,
-                          P::endSprites, P::update1BEC8, P::endCamera, P::camera,
+                          P::finishUnits, P::finishAuxiliary, P::finishActors, P::finishSprites,
+                          P::endSprites, P::update1BEC8, P::advanceAnimations, P::camera,
                           P::resetGeometry, P::resetState, P::finishCamera, P::flush})
             run(pass);
 

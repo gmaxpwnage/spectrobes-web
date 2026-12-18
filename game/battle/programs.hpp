@@ -1,0 +1,341 @@
+#pragma once
+
+#include "scene.hpp"
+#include "actor_script.hpp"
+#include "roster.hpp"
+#include "stage.hpp"
+#include "actor_setup.hpp"
+#include "followups.hpp"
+#include "hit_reactions.hpp"
+#include <optional>
+
+namespace spectrobes::battle {
+
+// Scene host for the six party slots and their actors. Services supplies
+// model binding, audio and callbacks whose bodies are still being traced.
+// Each channel keeps a stable reference to its script for the slot lifetime.
+template<class Services>
+class Programs : public Services {
+    Scene& scene;
+    unsigned encounterId = 0;
+    ScriptImage image;
+
+    struct Channel {
+        Programs& runtime;
+        unsigned index;
+        bool actor;
+
+        void sound(unsigned bank, unsigned id) { runtime.playSound(bank, id); }
+        void audioControl(unsigned channel, unsigned id) { runtime.audioControl(channel, id); }
+        void bindClip(unsigned clip, unsigned track, Animation::Track& state) {
+            runtime.bindClip(actor, index, clip, track, state);
+        }
+        Targeting targeting() {
+            return {runtime.scene.units, runtime.scene.combat, runtime.movementTables()};
+        }
+        int hp() { return targeting().hp(index); }
+        int leaderFriction(unsigned side) { return runtime.scene.units[side * 3].friction; }
+        Actor* attachment() {
+            const int slot = runtime.attachments[index];
+            return slot < 0 ? nullptr : &runtime.scene.actors[slot];
+        }
+        void detach() { runtime.attachments[index] = -1; }
+
+        // 0209E178. A leader can force both living partners into defeat.
+        void defeatPartners() {
+            for (unsigned i = index+1; i <= index+2 && i < runtime.scene.units.size(); ++i) {
+                auto& unit = runtime.scene.units[i];
+                if (!unit.present || !targeting().hp(i)) continue;
+                runtime.health(i) = 0;
+                unit.request(0xF02);
+            }
+        }
+
+        void partnerFinished(unsigned side) {
+            const auto leader = side * 3;
+            if (runtime.partyScripts[leader]) --runtime.script(leader).techniques.phase;
+        }
+        void restrictCommands(unsigned side) { runtime.scene.records.sides[side].battleFlags |= 16; }
+
+        void spawn(const Launch& request) {
+            const int slot = runtime.launch(index, request);
+            if (request.attach) runtime.attachments[index] = slot;
+        }
+        void spawn(uint32_t definition, const Spawn& child) { runtime.spawn(definition, child); }
+    };
+
+    template<template<class> class Reader>
+    struct Slot {
+        Channel services;
+        Reader<Channel> reader;
+        Slot(Programs& runtime, unsigned index, bool actor, uint32_t definition)
+            : services{runtime, index, actor}, reader(runtime.image, definition, services) {}
+    };
+
+    std::array<std::optional<Slot<UnitScript>>, 6> partyScripts;
+    std::array<std::optional<Slot<ActorScript>>, Scene::actorCount> actorScripts;
+    std::array<int, 6> attachments{};
+    std::array<uint16_t, 6> wanderTicks{};
+
+    int16_t& health(unsigned i) { return scene.combat.teams[i / 3].hp[i % 3]; }
+
+    void finishSpawn(unsigned index) {
+        auto& s = actorScript(index);
+        auto& actor = scene.actors[index];
+        this->bindActor(index, s.model, actor, s.animation);
+        const auto tag = controllerTag(image, s.initializer);
+        const auto owner = unsigned(actor.owner);
+        const auto* source = owner < scene.units.size() ? &scene.units[owner] : nullptr;
+        const uint16_t ticks = owner < partyScripts.size() && partyScripts[owner]
+            ? script(owner).techniques.ticks : 0;
+        ActorSetup<Programs> setup{*this, actor, source, scene.camera,
+            {scene.units, scene.combat, this->movementTables()}, scene.arena.shadowScales,
+            s.argument, scene.records.sides[actor.side].battleFlags, ticks};
+        if (!setup.initialize(tag)) this->actorCallback(s.initializer, index, actor);
+    }
+
+public:
+    Programs(Scene& scene, ScriptImage image) : scene(scene), image(image) {
+        attachments.fill(-1);
+    }
+    Programs(const Programs&) = delete;
+    Programs& operator=(const Programs&) = delete;
+
+    auto& script(unsigned index) { return partyScripts[index]->reader; }
+    auto& actorScript(unsigned index) { return actorScripts[index]->reader; }
+
+    bool load(unsigned index, uint32_t definition, RosterEntry& entry, int facing, Vector3 origin) {
+        if (index >= partyScripts.size() || scene.units[index].present) return false;
+        auto& s = partyScripts[index].emplace(*this, index, false, definition).reader;
+        auto& unit = scene.units[index];
+        if (!s.initialize(unit, index, entry, health(index), index / 3, facing, origin,
+                          scene.argument & 2, scene.arena.shadowScales)) return false;
+        attachments[index] = -1;
+        wanderTicks[index] = queued[index] = 0;
+        scene.turns[unit.side].slots[unit.slot].interval = s.interval;
+        this->bindUnit(index, unit, s.animation);
+        return true;
+    }
+
+    bool deploy(unsigned index, RosterEntry& entry, int facing, Point position, unsigned encounter) {
+        const auto definition = this->resources.definition(entry.kind, entry.species);
+        if (!definition || (!entry.hp && entry.kind == 1)) return false;
+        if (!load(index, definition, entry, facing, {position.x, 0, position.y})) return false;
+        encounterId = encounter;
+        if (initializeRosterSlot(scene, scene.units[index], script(index), encounter)) return true;
+        scene.units[index].present = false;
+        partyScripts[index].reset();
+        return false;
+    }
+
+    // Decode and validate both teams before changing the field. Leaders
+    // are deployed first because the two partners can be relative to them.
+    bool deployTeams(const Stage& stage, unsigned encounter, std::array<Lineup, 2>& teams) {
+        unsigned rows[2]{};
+        for (unsigned side = 0; side < 2; ++side) {
+            rows[side] = stage.formation(scene, encounter, side, teams[side].formation);
+            if (rows[side] >= stage.formations.size()) return false;
+            for (unsigned slot = 0; slot < 3; ++slot) {
+                const auto& entry = teams[side].members[slot];
+                if (scene.units[3*side+slot].present) return false;
+                if (!entry.kind) continue;
+                if (entry.kind == 1 && !entry.hp) return false;
+                if (!this->resources.definition(entry.kind, entry.species)) return false;
+            }
+        }
+        const auto* scales = scene.arena.shadowScales;
+        scene.arena = stage.arena;
+        scene.arena.shadowScales = scales;
+        for (unsigned side = 0; side < 2; ++side) {
+            for (unsigned slot = 0; slot < 3; ++slot) {
+                auto& entry = teams[side].members[slot];
+                if (!entry.kind) continue;
+                const auto position = stage.position(side, rows[side], slot);
+                if (!deploy(3*side+slot, entry, side*32768, position, encounter)) return false;
+            }
+        }
+        return true;
+    }
+
+    int launch(unsigned caster, const Launch& request) {
+        const int index = scene.freeActor();
+        if (index < 0 || caster >= partyScripts.size()) return -1;
+        auto& s = actorScripts[index].emplace(*this, index, true, request.definition).reader;
+        if (!s.launch(scene.actors[index], request, caster, scene.units[caster].aim.index,
+                      scene.units, [&](unsigned slot) { return health(slot); }, this->movementTables()))
+            return -1;
+        finishSpawn(index);
+        return index;
+    }
+
+    // 0209F4D0. The child inherits the parent actor's current attack,
+    // which may already differ from the original unit's attack.
+    void childEffect(Actor& parent, uint32_t definition, int distance) {
+        Launch placement{definition};
+        placement.distance = distance * 4096;
+        launchChild(unsigned(&parent - scene.actors.data()), placement);
+    }
+
+    int launchChild(unsigned parentIndex, const Launch& placement) {
+        if (parentIndex >= scene.actors.size() || !scene.actors[parentIndex].present) return -1;
+        const auto& parent = scene.actors[parentIndex];
+        const auto definition = placement.definition;
+        const int index = scene.freeActor();
+        if (index < 0) return -1;
+        auto& s = actorScripts[index].emplace(*this, index, true, definition).reader;
+        auto& child = scene.actors[index];
+        const auto facing = uint16_t(uint32_t(placement.facing) + (parent.rotation[0].angle >> 12));
+        Spawn request{parent.side, facing, 0, 0, 0, parent.owner};
+        if (!s.initialize(child, request)) return -1;
+        // The actor-to-actor transform uses the raw parent position.
+        placement.place(child, parent, this->movementTables(), false);
+        child.parent = int(parentIndex);
+        child.owner = parent.owner;
+        child.lastTarget = parent.lastTarget;
+        child.aim = parent.aim;
+        child.affinity = parent.affinity;
+        child.power = parent.power;
+        s.ownerAction = parent.action;
+        s.argument = placement.argument;
+        finishSpawn(index);
+        return index;
+    }
+
+    int spawn(uint32_t definition, const Spawn& request) {
+        const int index = scene.freeActor();
+        if (index < 0 || request.side > 1 || (request.owner >= 0 && unsigned(request.owner) >= scene.units.size())) return -1;
+        auto& s = actorScripts[index].emplace(*this, index, true, definition).reader;
+        auto& actor = scene.actors[index];
+        if (!s.initialize(actor, request)) return -1;
+        if (request.owner >= 0) s.inherit(actor, request, scene.units[request.owner]);
+        finishSpawn(index);
+        return index;
+    }
+
+    void releaseActor(Actor& actor) {
+        const auto slot = int(&actor - scene.actors.data());
+        for (auto& index : attachments)
+            if (index == slot) index = -1;
+        Services::releaseActor(actor);
+    }
+
+    // 02095F1C advances the surviving tracks after release and before
+    // the camera update. A clip started this tick gets its first step here.
+    void run(Pass pass) {
+        if (pass != Pass::advanceAnimations) return Services::run(pass);
+        for (unsigned i = 0; i < partyScripts.size(); ++i)
+            if (scene.units[i].present && partyScripts[i]) script(i).animation.advance();
+        for (unsigned i = 0; i < actorScripts.size(); ++i)
+            if (scene.actors[i].present && actorScripts[i]) actorScript(i).animation.advance();
+    }
+
+    void effect(unsigned action) {
+        scene.units[scene.combat.local * 3].request(uint16_t(action));
+    }
+
+    void control(unsigned index, Actor& actor) {
+        const auto update = actorScript(index).update;
+        if (!updateEffect(controllerTag(image, update), actor, scene.camera, this->movementTables()))
+            this->actorCallback(update, index, actor);
+    }
+
+    std::array<uint16_t, 6> queued{};
+
+    // 0209B054 invokes the primary callback before the turn callback.
+    // A wandering unit picks a direction, then accelerates for 30 ticks.
+    void control(unsigned index, Unit& unit) {
+        auto& s = script(index);
+        switch (s.primary) {
+            case 0x0209BC00: break;
+            case 0x0209D2A4: case 0x0209D740: case 0x020A7474: {
+                const auto word = s.read(0x020C0FBC + 4 * scene.randomWord);
+                unit.direction = unit.rotation[0].angle = int32_t(scene.random(word));
+                wanderTicks[index] = 30;
+                s.primary -= 0x30;
+                break;
+            }
+            case 0x0209D274: case 0x0209D710: case 0x020A7444:
+                unit.thrust = 160;
+                if (!--wanderTicks[index]) s.primary += 0x30;
+                break;
+            case 0x020A6FE4: case 0x020A706C:
+                controlLeader(scene.units, scene.combat, unit.side, s.primary == 0x020A6FE4,
+                              this->held(unit.side), scene.records.sides[unit.side].formationThrust);
+                break;
+            case 0x020A3D94:
+                for (unsigned i = index+1; i <= index+2 && i < partyScripts.size(); ++i) {
+                    if (!partyScripts[i] || !script(i).techniques.special) continue;
+                    unit.request(0x210);
+                    script(i).techniques.special = false;
+                    scene.units[i].wait = 1;
+                    script(i).cursor += 4;
+                }
+                break;
+            default: {
+                UnitController controller{unit, s.host.targeting()};
+                if (!controller.update(controllerTag(image, s.primary), s.techniques,
+                                       scene.records.sides[unit.side].formationThrust))
+                    this->unitCallback(s.primary, index, unit);
+                break;
+            }
+        }
+        auto& turns = scene.turns[unit.side];
+        switch (s.secondary) {
+            case 0x0209BBFC: break;
+            case 0x0209EAE8:
+                if (queued[index]) unit.request(queued[index]);
+                queued[index] = 0;
+                break;
+            case 0x0209EBA8: case 0x0209EBF4:
+                turns.skip(unit.slot, s.secondary == 0x0209EBF4);
+                break;
+            case 0x0209EB10: {
+                struct Request {
+                    Unit& unit;
+                    void effect(uint16_t action) { unit.request(action); }
+                } request{unit};
+                auto& slot = turns.slots[unit.slot];
+                slot.recovery = s.duration;
+                slot.action = s.firstEffect;
+                slot.chargedAction = s.secondEffect;
+                turns.act(unit.slot, scene.actions[unit.side].age, request);
+                break;
+            }
+            default:
+                if (controllerTag(image, s.secondary)) this->unitCallback(s.secondary, index, unit);
+                break;
+        }
+    }
+
+    void statusEffect(unsigned target, uint32_t definition) {
+        launch(target, Launch{definition});
+    }
+
+    bool contact(Contact event, Actor& actor, Unit& unit) {
+        const auto& a = actorScript(unsigned(&actor - scene.actors.data()));
+        switch (event) {
+            case Contact::secondCheck:
+                if (auto accept = checkContact(a.predicate, actor, unit)) return *accept;
+                return this->onContact(a.predicate, actor, unit);
+            case Contact::unitFollowup: {
+                if (unit.index >= partyScripts.size() || !partyScripts[unit.index])
+                    return Services::contact(event, actor, unit);
+                auto& u = script(unit.index);
+                if (interruptTechnique(controllerTag(image, u.followup), unit, u.techniques,
+                                       scene.actions[unit.side].heldSelect, scene.previousCombo,
+                                       scene.records.sides[1-unit.side].battleFlags, u.host)) return true;
+                return this->onContact(u.followup, actor, unit);
+            }
+            case Contact::actorFollowup: {
+                const Unit* owner = unsigned(actor.owner) < scene.units.size() ? &scene.units[actor.owner] : nullptr;
+                auto& hp = unit.index < 6 ? health(unit.index) : unit.extraHp;
+                if (finishContact(controllerTag(image, a.followup), actor, unit, owner, hp, encounterId,
+                                  scene.combat.mode, scene.records.sides[actor.side].battleFlags, *this)) return true;
+                return this->onContact(a.followup, actor, unit);
+            }
+            default: return Services::contact(event, actor, unit);
+        }
+    }
+};
+
+} // namespace spectrobes::battle

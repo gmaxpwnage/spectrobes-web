@@ -10,7 +10,7 @@ namespace spectrobes::map {
 
 enum class Pass {
     upload, input, tasks, resetGeometry, resetState, camera, field, draw,
-    prepareOverlay, drawOverlay, endCamera, updateModels, finishCamera, extra
+    prepareOverlay, drawOverlay, advanceAnimations, updateModels, finishCamera, extra
 };
 
 struct Scene {
@@ -99,7 +99,7 @@ struct Scene {
             host.run(Pass::drawOverlay);
         } else if (!field.scripted) layers &= ~pair;
 
-        host.run(Pass::endCamera);
+        host.run(Pass::advanceAnimations);
         host.run(Pass::updateModels);
         host.run(Pass::finishCamera);
         if (extraPass || message.shade) {

@@ -7,6 +7,7 @@
 #include "map_probe.hpp"
 #include "message_probe.hpp"
 #include "unit_probe.hpp"
+#include "contact_probe.hpp"
 #include "player_probe.hpp"
 #include <cassert>
 
@@ -67,7 +68,7 @@ struct FieldHost : map_test::Host, MapHost, View {
     void updateOverlay() {}
 };
 
-struct Arena : BattleHost, combat_test::Host, View {
+struct Arena : BattleHost, combat_test::Host, View, contact_test::Host {
     unsigned step = 0, cleanups = 0, banners = 0;
     battle::Target destination = battle::Target::none;
     action_test::Host pads[2];
@@ -77,6 +78,11 @@ struct Arena : BattleHost, combat_test::Host, View {
     battle::MovementTables movementTables() { return {atan, sine}; }
     auto& script(unsigned i) { return scripts[i]; }
     void control(unsigned, battle::Unit&) {}
+    void control(unsigned, battle::Actor&) {}
+    unsigned releases = 0;
+    void releaseActor(battle::Actor&) { ++releases; }
+    unit_test::Script actorProgram;
+    auto& actorScript(unsigned) { return actorProgram; }
     Party saved;
     Party& party() { return saved; }
     int argument() { return 0; }
@@ -173,7 +179,34 @@ inline void testBattleRoutes() {
     auto step = [&] { solo.dispatch(Mode::normal, host.step, host); };
     step();
     solo.intro = Scene::Intro::done;
-    solo.combat.teams[0].hp = {0, 42, 19};
+    solo.combat.teams[0].hp = {20, 42, 19};
+    solo.combat.flags = 2;
+    auto& leader = solo.units[0];
+    leader.radius = 4096;
+    leader.flags = 16;
+    leader.identifier = 81;
+    leader.reaction = Unit::Reaction::recordDefeat;
+    assert(solo.freeActor() == 0);
+    auto& attack = solo.actors[0];
+    attack.present = true;
+    attack.side = 1;
+    attack.flags = 2;
+    attack.center = leader.center;
+    attack.radius = 4096;
+    attack.power = 100;
+    attack.lifetime = 1;
+    attack.filter = Actor::Filter::enemy;
+    attack.effect = Actor::Effect::damage;
+    attack.response = Actor::Response::consume;
+    assert(solo.freeActor() == 1);
+
+    // Contacts precede script selection and release. The combat outcome
+    // is decided at the beginning of the following frame.
+    step();
+    assert(solo.combat.teams[0].hp[0] == 0 && solo.combat.phase == Phase::active);
+    assert(leader.action == 2 && leader.wait == 3);
+    assert(solo.records.sides[0].defeatedUnit == 81);
+    assert(host.releases == 1 && solo.freeActor() == 0);
     step();
     assert(solo.combat.phase == Phase::loss);
     for (int i = 0; i < 30; ++i) step();
@@ -264,11 +297,11 @@ extern "C" void battleRecords(int* p) {
     auto& combat = scene.combat;
     combat.mode = battle::Mode(p[0]);
     combat.local = p[1];
-    scene.records.sides[combat.local].itemFlags = p[2];
+    scene.records.sides[combat.local].battleFlags = p[2];
     for (unsigned i = 0; i < 3; ++i)
         scene.turns[combat.local].slots[i].present = p[3] & (1 << i);
     for (int side = 0; side < 2; ++side) {
-        scene.records.sides[side].value = 123 + side;
+        scene.records.sides[side].damageTaken = 123 + side;
         for (int i = 0; i < 3; ++i) combat.teams[side].hp[i] = p[6 + side*3 + i];
     }
     scene.records.store(party, combat, scene.turns[combat.local]);
@@ -277,7 +310,7 @@ extern "C" void battleRecords(int* p) {
                   int(party.selectedItem), int(party.inventory[index])}) *p++ = v;
     for (auto& side : scene.records.sides) {
         for (int v : side.hp) *p++ = v;
-        *p++ = side.opponentValue;
+        *p++ = side.damageDealt;
     }
 }
 

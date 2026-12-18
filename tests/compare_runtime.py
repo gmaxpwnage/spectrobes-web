@@ -21,6 +21,13 @@ from object_reference import compare_objects
 from player_reference import compare_player
 from scene_reference import compare_opening, compare_records, compare_tasks, compare_battles, compare_follow
 from combat_reference import compare_combat, compare_battle_view
+from animation_reference import compare_tracks
+from resource_reference import compare_battle_models
+from actor_reference import compare_actors
+from encounter_reference import compare_encounter, compare_controllers, compare_leader_input, compare_effects
+from script_reference import compare_children, compare_programs, compare_actor_programs, compare_launches, compare_aim, compare_roster, compare_techniques
+from followup_reference import compare_followups, compare_initializers, compare_interruptions
+from contact_reference import compare_contacts, compare_reactions, compare_impacts
 from unit_reference import compare_motion, compare_unit_scripts
 from action_reference import compare_actions, compare_turns, compare_collisions
 from model_reference import compare_models
@@ -316,3 +323,26 @@ compare_records(arm, call, native)
 compare_opening(arm, call, native)
 compare_motion(arm, call, native)
 compare_unit_scripts(arm, call, native)
+compare_contacts(arm, call, native)
+compare_actors(arm, call, native)
+compare_reactions(arm, call, native)
+# Earlier scene fixtures used part of the overlay data as scratch space.
+battle_image = rom.loadArm9Overlays()[4]
+arm.mem_write(battle_image.ramAddress, bytes(battle_image.data))
+compare_programs(arm, call, native)
+compare_actor_programs(arm, call, native)
+compare_impacts(arm, call, native)
+compare_launches(arm, call, native)
+compare_aim(arm, call, native)
+compare_roster(arm, call, native)
+compare_techniques(arm, call, native)
+compare_children(arm, call, native)
+compare_interruptions(arm, call, native)
+compare_initializers(arm, call, native)
+compare_followups(arm, call, native)
+compare_battle_models(arm, call, native, rom)
+compare_encounter(arm, call, native, rom)
+compare_controllers(arm, call, native)
+compare_leader_input(arm, call, native)
+compare_effects(arm, call, native)
+compare_tracks(arm, call, native)

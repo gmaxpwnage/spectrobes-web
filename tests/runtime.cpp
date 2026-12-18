@@ -20,7 +20,12 @@
 #include "scene_probe.hpp"
 #include "combat_probe.hpp"
 #include "action_probe.hpp"
+#include "actor_probe.hpp"
 #include "unit_probe.hpp"
+#include "script_probe.hpp"
+#include "encounter_probe.hpp"
+#include "followup_probe.hpp"
+#include "animation_probe.hpp"
 #include <cassert>
 #include <cstring>
 
@@ -257,6 +262,10 @@ int main() {
     message_test::testWipe();
     object_test::testObjects();
     unit_test::testUnit();
+    script_test::testScript();
+    encounter_test::testPrograms();
+    animation_test::testTrack();
+    contact_test::testContacts();
     combat_test::testCombat();
     replay_test::replayTitle(false);
     replay_test::replayTitle(true);

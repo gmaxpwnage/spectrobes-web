@@ -1,27 +1,8 @@
 #pragma once
 
-#include "collision.hpp"
-#include <array>
+#include "motion.hpp"
 
 namespace spectrobes::battle {
-
-struct Arena {
-    int width = 0, depth = 0, radius = 0, stiffness = 0;
-    Vector3 origin{};
-    const int32_t* shadowScales = nullptr;
-};
-
-struct Rotation {
-    int acceleration = 0, damping = 0, velocity = 0, limit = 0, angle = 0;
-
-    void tick() {
-        velocity = std::clamp(velocity + acceleration, -limit, limit);
-        angle = int32_t(uint32_t(angle) + uint32_t(velocity));
-        velocity = fixedProduct(velocity, damping);
-        // The angular cutoff tests a signed halfword after adding 128.
-        if (!acceleration && int16_t(velocity + 128) <= 256) velocity = 0;
-    }
-};
 
 // Decoded actions. The script source resolves cartridge function pointers
 // to operations and provides their operands. No guest addresses are called.
@@ -32,27 +13,25 @@ struct Instruction {
     uint32_t value = 0;
 };
 
-struct Unit : Body {
-    Point velocity{};
-    int direction = 0, thrust = 0, friction = 0, limit = 0, speed = 0;
-    int lift = 0, gravity = 0, bounce = 0, vertical = 0, altitude = 0;
-    std::array<Rotation, 3> rotation{};
-    Vector3 offset{}, position{}, shadow{};
+struct Unit : MovingObject {
+    enum class Reaction { external, recordDefeat, guard };
+    Reaction reaction = Reaction::external;
+    uint32_t identifier = 0;
+    bool guarding() const { return action == 7 || action == 8 || action == 10; }
+
+    uint16_t species = 0;
+    uint8_t index = 0, slot = 0;
+    Vector3 home{};
+    Aim candidate{};
+    uint16_t kind = 0, affinity = 0, maxHp = 0, defense = 0;
+    // Units outside the six party slots have independent health.
+    int16_t extraHp = 0;
+    int16_t attack = 0;
+    int knockbackScale = 0;
+    Vector3 shadow{};
     int scale = 0, shadowScale = 0;
-    uint16_t state = 0, effects = 0, pending = 0, action = 0, fallback = 0;
-    uint16_t wait = 0, parameter = 0;
-    uint32_t frameValue = 0;
+    uint16_t fallback = 0, parameter = 0;
     std::array<int16_t, 4> timers{};
-    bool retire = false;
-
-    bool active() const { return present && !hidden; }
-
-    // 0209F410. The high byte determines priority. Equal priority replaces.
-    bool request(uint16_t next) {
-        if ((next >> 8) < (pending >> 8)) return false;
-        pending = next;
-        return true;
-    }
 
     // 0209B054 runs two unit callbacks first. The last two timers
     // independently restart the fallback script when they expire.
@@ -70,13 +49,7 @@ struct Unit : Body {
     // 0209AA80. Effects bit 1 allows restarting the same action.
     template<class Host>
     void runScript(Host& host) {
-        const auto next = uint8_t(pending);
-        if (!(effects & 1) && pending && ((effects & 2) || next != action)) {
-            state |= 256;
-            action = next;
-            host.restart(action);
-            wait = 1;
-        }
+        selectAction(host);
         if (--wait) return;
 
         // 0209D968..0209DA24. A timed frame ends the current burst.
@@ -106,41 +79,11 @@ struct Unit : Body {
         }
     }
 
-    // 0209ABA4. The reported speed precedes limiting. Position uses the
-    // limited velocity, and friction applies only after displacement.
+    // 0209ABA4
     void move(const MovementTables& tables) {
-        if (flags & 1) {
-            vertical += lift + gravity;
-            altitude += vertical;
-            if (altitude > 0) state |= 1;
-            else {
-                altitude = 0;
-                vertical = state & 1 ? fixedProduct(-vertical, bounce) : 0;
-                state &= ~1;
-            }
-        }
-        if (speed < limit) {
-            const int angle = direction >> 18;
-            velocity.x += fixedProduct(tables.sin(angle), thrust);
-            velocity.y += fixedProduct(tables.sin(angle + 256), thrust);
-        }
-        const int squared = fixedProduct(velocity.x, velocity.x) + fixedProduct(velocity.y, velocity.y);
-        speed = distance(squared);
-        if (squared > fixedProduct(limit, limit) && speed) {
-            const int ratio = int(((int64_t(limit) << 32) / speed + (1 << 19)) >> 20);
-            velocity.x = fixedProduct(velocity.x, ratio);
-            velocity.y = fixedProduct(velocity.y, ratio);
-        }
-        center.x += velocity.x;
-        center.y += velocity.y;
-        if (!(state & 1) && !altitude) {
-            auto damp = [&](int v) {
-                v = fixedProduct(v, friction);
-                return !thrust && std::abs(v) <= 128 ? 0 : v;
-            };
-            velocity = {damp(velocity.x), damp(velocity.y)};
-        }
-        for (auto& axis : rotation) axis.tick();
+        if (flags & 1) integrateHeight();
+        integratePlane(tables, speed < limit);
+        for (auto& axis : rotation) axis.tick(Rotation::Cutoff::signedHalfword);
     }
 
     // 0209A794. Consume contact pushes before computing the arena's
@@ -159,16 +102,10 @@ struct Unit : Body {
             velocity.x += fixedProduct(tables.sin(angle), force);
             velocity.y += fixedProduct(tables.sin(angle + 256), force);
         }
-        position = {center.x + offset.x + arena.origin.x * 4096 - bias,
-                    altitude + offset.y + arena.origin.y * 4096,
-                    center.y + offset.z + arena.origin.z * 4096 - bias};
+        publishPosition(arena);
         shadow = {position.x, 4096, position.z};
         if (arena.shadowScales) shadowScale = arena.shadowScales[(radius >> 12) & 31];
-        pending = 0;
-        state &= ~256;
         push = {};
-        thrust = lift = 0;
-        for (auto& axis : rotation) axis.acceleration = 0;
     }
 
     // 0209B180

@@ -9,8 +9,11 @@ namespace spectrobes::battle {
 struct Records {
     struct Side {
         std::array<int16_t, 3> hp{};
-        uint32_t value = 0, opponentValue = 0;
-        uint16_t itemFlags = 0;
+        uint32_t defeatedUnit = 0;
+        uint32_t damageTaken = 0, damageDealt = 0;
+        int8_t attackStage = 0, defenseStage = 0, speedStage = 0;
+        int formationThrust = 0;
+        uint16_t battleFlags = 0;
     };
     std::array<Side, 2> sides{};
 
@@ -22,7 +25,7 @@ struct Records {
         for (int i = 1; i < 3; ++i)
             if (local.slots[i].present) party.members[i] = hp[i];
 
-        if (!(sides[combat.local].itemFlags & 1) || combat.mode != Mode::normal) return;
+        if (!(sides[combat.local].battleFlags & 1) || combat.mode != Mode::normal) return;
         const unsigned index = unsigned(party.selectedItem) - 47;
         if (index < party.inventory.size() && party.inventory[index]) --party.inventory[index];
         party.selectedItem = 0;
@@ -32,7 +35,7 @@ struct Records {
     void finish(const Combat& combat) {
         for (unsigned side = 0; side < 2; ++side) {
             sides[side].hp = combat.teams[side].hp;
-            sides[side].opponentValue = sides[1 - side].value;
+            sides[side].damageDealt = sides[1 - side].damageTaken;
         }
     }
 };

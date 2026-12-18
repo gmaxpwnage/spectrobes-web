@@ -10,7 +10,7 @@ struct Script {
     unsigned trace = 0;
     void restart(int id) { trace = trace * 31 + id; }
     Instruction next() { trace *= 31; return {Instruction::Op::wait, 3, 7}; }
-    bool execute(Unit&, Instruction) { return false; }
+    template<class Object> bool execute(Object&, Instruction) { return false; }
 };
 
 inline void testUnit() {
