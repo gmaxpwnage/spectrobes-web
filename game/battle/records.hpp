@@ -11,7 +11,7 @@ struct Records {
         std::array<int16_t, 3> hp{};
         uint32_t defeatedUnit = 0;
         uint32_t damageTaken = 0, damageDealt = 0;
-        int8_t attackStage = 0, defenseStage = 0, speedStage = 0;
+        int8_t attackStage = 0, defenseStage = 0, speedStage = 0, reserveStage = 0;
         int formationThrust = 0;
         uint16_t battleFlags = 0;
     };

@@ -24,24 +24,47 @@ enum class Target {
 struct Encounter {
     std::array<uint16_t, 3> slots{};
     uint16_t group = 0, mode = 0, enabled = 0, origin = 0;
+    uint8_t variant = 0;
 };
 
 using ObjectState = std::array<uint32_t, 5>;
 
 struct Save {
+    struct SymbolState {
+        Vector3 position{};
+        int32_t index = -1;
+    };
     Party party;
     Location location;
+    bool surfaceFlag = false;
+    uint16_t transferDelay = 0;
     uint16_t mapId = 0, field = 0, display = 0, transition = 0;
+    int8_t fieldMusic = 0;
+    // 0x88A is the number of symbol slots preserved on return.
+    std::array<SymbolState,16> symbols{};
     uint32_t status = 0;
     std::array<uint32_t, 20> progress{};
     std::array<uint32_t, 4> counters{};
     std::vector<ObjectState> objects;
     Vector3 eye{}, focus{}, offset{};
     Encounter encounter;
+
+    // 02017344 and 020172F8 access the bitset starting at save+8.
+    bool flag(unsigned id) const {
+        return id/32 < progress.size() && (progress[id/32] & (1u << (id%32)));
+    }
+    void setFlag(unsigned id, bool value) {
+        if (id/32 >= progress.size()) return;
+        const auto mask = 1u << (id%32);
+        if (value) progress[id/32] |= mask;
+        else progress[id/32] &= ~mask;
+    }
+    void complete(unsigned id) { setFlag(id,true); }
 };
 
 struct Field {
     Exit request = Exit::idle;
+    uint8_t exitSound = 0;
     Vector3 position{}, eye{}, focus{}, shopFocus{}, offset{};
     uint16_t heading = 0;
     bool scripted = false;

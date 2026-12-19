@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../brightness.hpp"
+#include "../input.hpp"
 #include "../scene_manager.hpp"
 #include "actions.hpp"
 #include "camera.hpp"
@@ -56,12 +57,27 @@ struct Exit {
 
 struct Input {
     uint16_t id = 0, keys = 0;
-    std::array<uint8_t, 8> touch{};
+    input::Sample touch;
+
+    // 02097C60 initializes both repeat counters for each player.
+    input::Keypad keypad{30, 15};
+    input::Stylus stylus{30, 15};
+
+    void update(bool suppressed) {
+        keypad.update(keys, suppressed);
+        stylus.update(touch, suppressed);
+    }
 };
 
 struct Controls {
     std::vector<Input> players;
     Input local;
+    bool suppressed = false;
+
+    input::Buttons buttons(unsigned side) const {
+        return side < players.size() ? players[side].keypad.visible : input::Buttons{};
+    }
+
     static constexpr uint16_t pressed(uint16_t keys, uint16_t extended) {
         return ~(keys | extended) & 0x2fff;
     }
@@ -159,7 +175,7 @@ struct Scene {
         combat.won = combat.winner = 0xffff;
         combat.local = 0;
         combat.linked = false;
-        controls.players.clear();
+        controls = {};
         allocated = true;
     }
 
@@ -313,7 +329,7 @@ struct Scene {
                 case Pass::commands:
                     syncSlots();
                     for (unsigned side = 0; side < 2; ++side)
-                        actions[side].tick(combat, side, host.held(side), host.pressed(side),
+                        actions[side].tick(combat, side, host.held(side), host.released(side),
                                            scripted, host.commands(side));
                     break;
                 case Pass::controllers:
@@ -360,9 +376,13 @@ struct Scene {
         }
         if (combat.linked && !host.ready()) return;
 
-        for (unsigned i = 0; i < controls.players.size(); ++i)
-            host.readPlayer(i, controls.players[i]);
+        for (unsigned i = 0; i < controls.players.size(); ++i) {
+            auto& player = controls.players[i];
+            host.readPlayer(i, player);
+            player.update(controls.suppressed);
+        }
         host.input(controls.local);
+        controls.local.update(controls.suppressed);
         host.upload();
         if (interrupted) {
             if (fadeScreens(top, bottom, 31)) {

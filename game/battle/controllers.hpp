@@ -144,12 +144,42 @@ struct UnitController {
             case 0x020A5390: case 0x020A5668: case 0x020A7688: follow(0x020A7688, thrust); break;
             case 0x020A53B8: case 0x020A5690: case 0x020A7778: follow(0x020A7778, thrust); break;
             case 0x020A53E0: case 0x020A56B8: case 0x020A7804: follow(0x020A7804, thrust); break;
-            case 0x020A42B8: case 0x020A41BC: case 0x020A3E7C: case 0x020A3C58:
-            case 0x020A9A20: case 0x020A9B1C: case 0x020A9C18: pursue(0); break;
-            case 0x020A3BDC: pursue(128); break;
-            case 0x020A3E00: case 0x020A99A4: pursue(192); break;
-            case 0x020A4140: pursue(256); break;
-            case 0x020A423C: case 0x020A9AA0: case 0x020A9B9C: pursue(320); break;
+            // Separate species scripts share the same turn countdown
+            // and target selection. Only the pursuit thrust differs.
+            case 0x020A3C58: case 0x020A3E7C: case 0x020A41BC: case 0x020A42B8:
+            case 0x020A9A20: case 0x020A9B1C: case 0x020A9C18: case 0x020B7A58:
+            case 0x020B7B70: case 0x020B7C6C: case 0x020B7D68: case 0x020B7E64:
+            case 0x020B8150: case 0x020B824C: case 0x020B8348: case 0x020B864C:
+            case 0x020B8778: case 0x020B8A3C: case 0x020B8B88: case 0x020B8E4C:
+            case 0x020B8F68: case 0x020B927C: case 0x020B9394: case 0x020B9490:
+            case 0x020B958C: case 0x020B9688: case 0x020B9784: case 0x020B9880:
+            case 0x020B9998: case 0x020B9C84: case 0x020B9D80: case 0x020B9E7C:
+            case 0x020B9F98: case 0x020BA094: case 0x020BA190: case 0x020BA28C:
+            case 0x020BA3CC: case 0x020BA514: case 0x020BA654: case 0x020BA95C:
+            case 0x020BAA58: case 0x020BAB54: case 0x020BAC50: case 0x020BAD4C:
+            case 0x020BAE98: case 0x020BAF94: case 0x020BB090: case 0x020BB99C:
+                pursue(0); break;
+            case 0x020A3BDC: case 0x020BB920:
+                pursue(128); break;
+            case 0x020A3E00: case 0x020A99A4: case 0x020B8DD0: case 0x020B9708:
+            case 0x020B9804: case 0x020B991C: case 0x020BA498: case 0x020BA8E0:
+            case 0x020BAE1C: case 0x020BAF18:
+                pursue(192); break;
+            case 0x020A4140: case 0x020B89C0: case 0x020B960C: case 0x020B9C08:
+            case 0x020B9D04: case 0x020B9F1C: case 0x020BA018: case 0x020BA210:
+            case 0x020BAAD8: case 0x020BB014:
+                pursue(256); break;
+            case 0x020A423C: case 0x020A9AA0: case 0x020A9B9C: case 0x020B7AF4:
+            case 0x020B7BF0: case 0x020B7CEC: case 0x020B7DE8: case 0x020B82CC:
+            case 0x020B86FC: case 0x020B8B0C: case 0x020B8EEC: case 0x020B9200:
+            case 0x020B9318: case 0x020B9414: case 0x020B9510: case 0x020B9E00:
+            case 0x020BA114: case 0x020BA350: case 0x020BA5D8: case 0x020BABD4:
+            case 0x020BACD0:
+                pursue(320); break;
+            case 0x020B79DC:
+                pursue(384); break;
+            case 0x020B80D4: case 0x020B81D0: case 0x020B85D0: case 0x020BA9DC:
+                pursue(448); break;
             case 0x020A5CE8: case 0x020A4FC4: case 0x020A4CC4: case 0x020A4A64:
                 track(tag);
                 break;

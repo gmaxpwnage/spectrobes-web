@@ -9,6 +9,7 @@
 #include "unit_probe.hpp"
 #include "contact_probe.hpp"
 #include "player_probe.hpp"
+#include "symbol_probe.hpp"
 #include <cassert>
 
 namespace scene_test {
@@ -57,6 +58,8 @@ struct View {
 
 struct FieldHost : map_test::Host, MapHost, View {
     player_test::Host input;
+    symbol_test::Host symbolHost;
+    auto& symbols() { return symbolHost; }
     message_test::Host messages;
     auto& player() { return input; }
     auto& dialogue() { return messages; }
@@ -106,7 +109,7 @@ struct Arena : BattleHost, combat_test::Host, View, contact_test::Host {
     void change(battle::Target t) { destination = t; }
     void cleanup() { ++cleanups; }
     int held(unsigned side) { return side ? 0 : battle::Actions::shoulders; }
-    int pressed(unsigned side) { return held(side); }
+    int released(unsigned side) { return held(side); }
     auto& commands(unsigned side) { return pads[side]; }
 };
 

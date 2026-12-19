@@ -30,6 +30,10 @@ struct Unit : MovingObject {
     int knockbackScale = 0;
     Vector3 shadow{};
     int scale = 0, shadowScale = 0;
+    // A partner can keep a command queued until its script enables
+    // 0209EAE8. The selected menu icons survive execution.
+    uint16_t commandStyle = 0, queued = 0;
+    std::array<uint16_t, 3> commandIcons{};
     uint16_t fallback = 0, parameter = 0;
     std::array<int16_t, 4> timers{};
 

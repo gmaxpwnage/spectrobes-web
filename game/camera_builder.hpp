@@ -25,31 +25,6 @@ class CameraBuilder {
     static int multiply(int value, int64_t factor) {
         return int32_t((uint64_t(value) * uint64_t(factor) + 0x80000000u) >> 32);
     }
-    static int64_t dot(Vector3 a, Vector3 b) {
-        return int64_t(a.x)*b.x + int64_t(a.y)*b.y + int64_t(a.z)*b.z;
-    }
-    static Vector3 cross(Vector3 a, Vector3 b) {
-        return {roundFixed(int64_t(a.y)*b.z - int64_t(a.z)*b.y),
-                roundFixed(int64_t(a.z)*b.x - int64_t(a.x)*b.z),
-                roundFixed(int64_t(a.x)*b.y - int64_t(a.y)*b.x)};
-    }
-
-    // 02039638 computes the square root and division independently.
-    static Vector3 normalize(Vector3 v) {
-        const auto squared = dot(v, v);
-        if (!squared) return {};
-        const auto radicand = uint64_t(squared) * 4;
-        auto root = uint64_t(std::sqrt(double(radicand)));
-        // A double can round up just below a perfect square. The DS floors.
-        if (root > UINT32_MAX || root * root > radicand) --root;
-        const auto factor = root * ((1LL << 56) / squared);
-        auto component = [factor](int x) {
-            const int high = int32_t((uint64_t(x) * factor) >> 32);
-            return int((int64_t(high) + one) >> 13);
-        };
-        return {component(v.x), component(v.y), component(v.z)};
-    }
-
     // 0203886C. Expand along the first row. Only those three minors
     // round to nearest. The remaining minors discard their low bits.
     bool invertView() {
@@ -107,15 +82,15 @@ class CameraBuilder {
 public:
     // 0203C2F8. Columns are right, up, and the direction back to the eye.
     void lookAt(Vector3 eye, Vector3 up, Vector3 target) {
-        const auto back = normalize({eye.x-target.x, eye.y-target.y, eye.z-target.z});
-        const auto right = normalize(cross(up, back));
-        const Vector3 axes[] = {right, cross(back, right), back};
+        const auto back = normalizedVector({eye.x-target.x, eye.y-target.y, eye.z-target.z});
+        const auto right = normalizedVector(vectorCross(up, back));
+        const Vector3 axes[] = {right, vectorCross(back, right), back};
         for (int i = 0; i < 3; ++i) {
             const auto axis = axes[i];
             view[0][i] = axis.x;
             view[1][i] = axis.y;
             view[2][i] = axis.z;
-            view[3][i] = -roundFixed(dot(eye, axis));
+            view[3][i] = -roundFixed(vectorDot(eye, axis));
         }
         viewDirty = true;
     }

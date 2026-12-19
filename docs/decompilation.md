@@ -223,7 +223,37 @@ The resident [object list](../game/object_list.hpp) handles creation order and s
 
 The [player task](../game/map/player.hpp) feeds its final pose back to the field. A direction step is 8,190 angle units. Acceleration and braking use the previous speed and can overshoot for a frame. The game normalizes diagonal movement to 2,896 per axis. For an unrecognized slide direction the original leaves its scratch vector untouched. The portable version uses zero displacement, and the comparison clears that vector. X and L request exits 9 and 29 under the field's scene, event and progress conditions. Contact tests use the first enabled [trigger](../game/map/triggers.hpp) crossed by a unit segment in front of the player.
 
-[FieldMsg](../game/map/message.hpp) has 27 steps on the field and 14 in scene 12. Its 48-block wipe uses four timing patterns and four reflections. The outgoing callback restores the field display, refreshes trigger conditions and can start a 32-frame walk away from the contact. The scene exposes the two reconstructed object types. Insert the player when the field setup calls 0200A60C with descriptor 020C89B8. Other actors, ground resolution, interaction lookup, nested message commands and graphics resources still require host services.
+Scripted walks (0209DF44, 0209E000 and 0209EA6C) interpolate each axis over the remaining ticks and finish on the next update. The player can borrow a [ground mesh](../game/map/ground.hpp) through `Player::ground`. Keep it alive while bound. The resolver at 0209F0EC checks region faces in order, handles overlapping surfaces and retries after edge correction. Surface effects include slope tilt and transfers. The departure path is selected before rewriting the destination. Without a mesh the host handles ground resolution.
+
+[Archive selection](../game/map/archive.hpp) at 020957E0 ignores the bottom three location bits. Planet 8 restores the saved display location and sets status 88. The room handlers at 0209B9DC then choose a directory entry and a byte at 020D8DE0 from progress flags. For input 7310 (hex), the cartridge resolves P4A2a and calls the same handler as 1100, even though P7A3c exists. Whether gameplay reaches this input is unknown.
+
+[Room encounters](../game/map/encounter.hpp) use the nested archive at 0209B86C and 0209C1E8. The header selects a ground variant and enables the spawn table. Each symbol has eight enemy choices. A group draw replaces the entire lineup, including earlier individual draws. Contact at 020A70B4 uses both distance and vertical separation, requests battle 3 and starts music 41. The symbol tests supply ground and model offsets through the host.
+
+Pass the decompressed room directory to `Triggers::load` (020AD128). The trigger section follows the optional blocks indicated by header bits 4, 1 and 0. Each 52-byte record provides segment endpoints, an impulse, an event, flags and two progress conditions. A missing enable condition activates the trigger initially. The regular refresh pass then applies progress and event state.
+
+`Scene::loadRoom` builds the ground mesh, [room actors](../game/map/actors.hpp), triggers and encounter list from an archive entry. The caller keeps the angle table alive. Actor records at 0209BB58 expand to 96 bytes and retain a variable number of event arguments. Object creation at 02098FA0 passes either a resource slot or the resolved model ID, depending on the constructor. The first actor within the A-button box at 0209FD64 consumes the press even if its redirect fails. Normal and special actors turn and queue dialogue at 020A9A2C and 020AADCC. Scripted movement at 020A9C8C runs during dialogue. Normal roaming at 020A9D5C and special movement at 020AAF50 pause while the field is scripted. The host still handles rendering, screen projection and large actor behavior.
+
+At 02099110 a draw within ten units of the player consumes a slot without placing a symbol. A saved count reuses positions. Type 4 has a separate placement pass and starts exit 20 within four units. Its enemy selection stops at the first empty draw after slot one. Constructors 020A7C8C and 020A82B8 cast up from zero before probing down and share the previous ray output on a retry. The portable random placement loop returns failure after 4,096 draws to guard against a stalled host generator.
+
+[FieldMsg](../game/map/message.hpp) has 27 steps on the field and 14 in scene 12. Its 48-block wipe uses four timing patterns and four reflections. The outgoing callback restores the field display, refreshes trigger conditions and can start a 32-frame walk away from the contact. Insert the player when the field setup calls 0200A60C with descriptor 020C89B8.
+
+To enable [field commands](../game/map/commands.hpp), set `Scene::scripts` to an `EventScripts` view of overlay 1 and the localized pack with its ARM9 offset table at 0205F8B8. Keep these buffers alive. The loader at 020C0104 looks up the event in the permutation at 020D2558 and decompresses the selected file using BIOS SWI 14. All 627 files expand to a combined 61,288 bytes. The comparison executes the original loader with resource, allocation and BIOS services intercepted. A separate Python implementation supplies the BIOS output.
+
+The dispatcher at 020C12C4 indexes the phase table at 020D5AD0 using the low half of the command word. An immediate result can dispatch another phase or command in the same frame. Commands 15, 16, 21 and 43 can replace the script, setting the previous event bit in the save at +8. Command 33 marks the event complete, requests battle and stores event + 1 as the map ID. This explains the link from event 156 to the map 157 briefing. Commands 49, 50 and 54 read movement records from overlay 1. Command 51 changes shade while 17 and 18 write the top brightness shadow.
+
+Commands 0 and 1 share the table at 020D59BC. The first two frames close the previous window and prepare its replacement. On the third frame, 020C6010 selects the text resource from 020D2F24 and indexes the language table at 020D56D0. Each offset counts 16-bit codes. The borrowed view from `EventScripts::line` excludes the FFFF terminator and retains control codes. The US pack has 1,457 indexed lines across 392 files. Some files also contain unindexed strings. The host takes over at phase four for portraits and text drawing.
+
+Load `DialogueFont` from the main pack and pass the line's codes to `measure`. The width tables in files 0x7A5 and 0x7A7 cover 400 and 280 glyphs. The routine at 020C6F4C adds one pixel to each glyph width and skips codes in the FFxx range. Its accumulated width spans all rows. The row counter at 020C6E20 starts at one and increments for FFFE. The comparison checks these values and the tile count at 020C6F00 for each indexed line.
+
+Command 12 sets the text delay to half the low byte, rounded down. A value of 255 restores the default of two. Commands 13 and 14 set and clear progress bits unless preview mode is active. The progress word and bit are selected by dividing the ID by 32 and taking the remainder.
+
+Command 52 starts a timed camera shake when the high byte is zero. Values one and two start and stop it immediately. The camera stores its focus with the depth correction at 020C523C. Every fifth frame, 020C5020 draws two offsets and requests a five-frame pan. The stop operation restores the stored destination and disables the pan.
+
+Each event replay starts twice, with the progress bits clear and set. Of these 1,254 runs, 144 reached an ending or exit and 268 finished the test in a different event. These categories can overlap. The harness stops at the first unsupported command, where the scene calls `executeCommand` with the current script and word index. Window layout, audio requests and timing are checked separately from rendering and playback. Text presentation, portrait animation and additional event commands remain incomplete.
+
+The additional integrated room smoke test loads 180 entries and runs 60 symbol frames per entry with 550 placements. The comparison tests below check individual routines against the original instructions.
+
+The [briefing](../game/map/briefing.hpp) advances its animation at 020BE3E8 before running the fade or input task. A press or touch starts six staggered sprite movements. After the background scroll, the game draws message 1296 and accepts another press. The outgoing fade changes scene 27 to 15 and requests battle descriptor 02074E48. The comparison runs the resident task stack with display, audio and text services stubbed.
 
 ## Battle scene
 
@@ -246,10 +276,20 @@ Entry argument bit 1 preserves the clocks and previous partner combination. The 
 | --- | --- |
 | [Object list](../tests/object_reference.py) | 1,024 scheduler frames |
 | [Map and battle scene](../tests/scene_reference.py) | 1,800 map tasks, 2,048 map views, 1,024 battle entries, 640 frame schedules, 192 exits and 512 save writes |
-| [Player](../tests/player_reference.py) | 2,400 movement, contact, animation and party HP updates |
+| [Player](../tests/player_reference.py) | 2,400 movement, contact, animation and party HP updates, 1,536 scripted walks, 2,048 ground updates, 1,920 transfers and 2,580 probes across 73 meshes |
+| [Actor interactions](../tests/player_reference.py) | 2,048 interaction lookups, 2,048 dialogue requests and idle updates, 4,096 actor movement updates |
+| [Rooms and encounters](../tests/symbol_reference.py) | 912 archive lookups, 7,296 room selections, 411 actors, 415 triggers, 805 spawn definitions, 1,024 placements and 3,072 symbol updates |
+| [Symbol initialization](../tests/player_reference.py) | 2,580 starting heights and distances across 73 meshes |
+| [Briefing](../tests/briefing_reference.py) | 3,233 frames across 48 battle handoffs |
 | [Messages](../tests/message_reference.py) | 1,230 task updates and all 16 wipe variants through completion |
+| [Field scripts](../tests/message_reference.py) | 627 event loads, 32,041 replay frames, 704 dialogue selections, 1,457 indexed lines and 5,690 focused command frames |
 | [Combat](../tests/combat_reference.py) | 3,600 combat updates and 1,024 camera poses |
 | [Actions](../tests/action_reference.py) | 1,536 paired commands, 2,048 turns and 1,200 collision formations |
+| [Controller input](../tests/input_reference.py) | 4,096 consecutive button and stylus samples |
+| [Battle menus](../tests/command_reference.py) | 4,096 leader updates and 3,612 selections on 43 partner and technique pages |
+| [Field party](../tests/lineup_reference.py) | 256 fresh and 256 resumed lineups from the US archive |
+| [Field battles](../tests/field_reference.py) | 3,103 simulation frames across seven input traces, including two Ultimate returns and 64 separate variant setup checks |
+| [Ultimate](../tests/ultimate_reference.py) | 3,003 playback frames, 126 decompressed files, 11,520 timeline updates, 1,024 entry and return cases, 1,024 preview inputs, 1,052 frame schedules, 512 animation batches and 936 model updates |
 | [Units](../tests/unit_reference.py) | 2,048 motion, boundary and pose updates plus 1,536 action script cases |
 | [Actors](../tests/actor_reference.py) | 2,048 lifetime, motion, attachment, publication and release cases |
 | [Contacts](../tests/contact_reference.py) | 4,096 damage and recovery cases, 1,536 unit reactions and 2,048 target checks and impact responses |
@@ -258,7 +298,17 @@ Entry argument bit 1 preserves the clocks and previous partner combination. The 
 | [Targeting and techniques](../tests/script_reference.py) | 3,072 target searches and range checks, 5,880 updates across 245 technique commands |
 | [Battle resources](../tests/resource_reference.py) | 1,230 two-team setups, 3,288 deployments, 315 model records and 17,752 clip lookups across 434 animation files |
 | [Animations](../tests/animation_reference.py) | 12,288 playback, loop, threshold and end transitions |
-| [Encounter](../tests/encounter_reference.py) | 120 consecutive simulation frames, 1,968 controller updates, 512 random draws, 2,048 leader inputs and 1,536 effect updates |
+| [Encounter](../tests/encounter_reference.py) | 120 consecutive simulation frames, 5,904 controller updates, 512 random draws, 2,048 leader inputs, 1,808 effect updates across 113 handlers and 512 enemy ring checks |
+
+### Field battle setup and commands
+
+[FieldBattle](../game/battle/field_battle.hpp) prepares a normal or variant encounter from the shared save context. The setup at 020A3708 adds 16 to the field encounter index. On return from an Ultimate, 020A36D4 instead uses the existing encounter and roster. Call `Programs::enterField` with a save view, its base address and the localized pack after supplying the main section, overlay and model pack. The save view must cover the first 0x1600 bytes of the in-memory context. A battery save file has a different layout.
+
+The US table at 0205F8B8 indexes `PackData/_out_US.pck`. Entry 0x7C5 contains 64-byte enemy records. Entries 0x7CB and 0x7D2 contain 80-byte equipment and Spectrobes records. [Lineups](../game/battle/lineup.hpp) have seven slots. Slots 0 through 2 enter battle. Each of the remaining four contributes to attack, defense, speed and reserve gain. Sum all four contributions before clamping each stage to the range −2 to +2. The leader's item and affinity equipment occupy different positions in the party and battle records.
+
+[Keypad and stylus processing](../game/input.hpp) tracks the raw and published states separately. Suppressing input hides the button edges while the repeat counter continues. The battle uses a 30-frame initial delay and a 15-frame repeat interval. Invalid readings during pen contact leave the previous gesture intact. The stylus repeat test compares signed movement against +2 on each axis.
+
+[Command menus](../game/battle/commands.hpp) have six 16-byte rows per page. The game checks all six availability predicates, then acts on A, B, X, Y, L and R in that order. B can change equipment and leave X free to attack on the same frame. Individual partner orders use the shoulder **release** edge. Holding both shoulders latches the pair until both have been released. A direct order emits feedback twice but spends its gauges once. A submenu keeps its selected icons until another choice replaces them. Timed enemy turns read the delay from definition offset 0x14. Offset 0x10 controls the partner fallback when queuing a direct order.
 
 ### Attacks in overlay 4
 
@@ -286,9 +336,25 @@ The [encounter comparison](../tests/encounter_reference.py) deploys two units, s
 
 The ROM-free [handoff tests](../tests/scene_probe.hpp) exercise the field-to-Ultimate route, a last-frame attack followed by defeat and party save, and interrupted link synchronization. The [native program tests](../tests/encounter_probe.hpp) also cover a charged turn, a moving target, all 48 occupied slots, reuse after release and out-of-range action numbers.
 
-A complete encounter still needs the upstream party selection, command predicates, remaining per-type actor updates, rendering and communication services.
+The [field replays](../tests/field_reference.py) start with a synthetic save context and load real party, enemy, equipment, arena and animation data. They skip the introduction and compare 12 shared fields plus 16 per unit on each active frame. The first five traces cover movement and partner orders, a knockout with a high-attack partner and the human victory pose, item use followed by retreat, an equipment Ultimate and a partner combination. Both Ultimate traces switch to overlay 9, run the selected presentation to completion, restore overlay 4 and compare another 127 active combat frames each. Programs::resumeField uses the saved team records and original formation homes, resets turn order and preserves the consumed combo as previousCombo. Input samples are synthetic and rendering, sound playback and device services are intercepted. Keep fixture scratch memory above the battle image, whose roster data extends past 02100000.
 
-For the next battle pass, start with the two-unit fixture in `tests/encounter_reference.py`. It selects action 0x210 for the attacker at 020EA35C against the human leader at 020EB55C. The attack creates actor 020FA9F8, whose contact action at 020D23FC creates the child at 020F4FB8. The fixture rejects unknown controller and contact callbacks. For the next extension, use a human local leader and two partners, enable command processing and compare both the victory pose and the return to the map. The stage comparison already checks the two-sided placement routine at 0209C5C0. The script and encounter fixtures keep scratch memory above the entire battle overlay because its roster data extends past 02100000.
+The [battle entry helper](../game/map/battle_entry.hpp) copies the caller's save image and writes the local formation, encounter and party fields. The room test loads P2A3b, places the player on the first symbol and waits through the 96-frame delay. Both battle implementations then use that same prepared save to compare 255 frames with six units. The variant test supplies a synthetic exit 20, enters scene 28 and compares 427 frames through victory and cleanup at 02096D20. A separate comparison executes 02011F98 for all 64 combinations of surviving partners and checks the twelve bytes starting at save + 0x1B70.
+
+### Ultimate in overlay 9
+
+[Ultimate](../game/ultimate.hpp) uses scene descriptor 0207468C and shares the load address of overlay 4. Load the correct image before following either set of tables. The low byte of a 0x1xx command selects an equipment sequence. A 0x2xx command adds seven to select a partner combination. The preview instead carries sequence and stage in the upper bytes of the scene step. The normal exit returns to the saved battle descriptor with argument 2. An interrupted sequence selects 02074614.
+
+The visual table at 02099CC8 and the sound table at 02099BF0 each contain 18 pointers. Each visual row supplies the frame and two packed channel commands. A channel can hold a value, step to an endpoint or choose a random value at an interval. Audio can emit several cues on the same frame. The two streams use opposite meanings for the end markers −1 and −2. The comparison runs each timeline twice for 320 ticks per pass and checks cursor positions, both values, counters, random calls and ordered audio events. Scene entry and preview tests intercept the model loader and diagnostic display.
+
+The model stream at 020972EC reads the pointer table at 02099C80. Each five-word row specifies a delay, model ID, channel, resource and completion behavior. A −3 separates groups. The loader retries one resource per tick while its group count matches playback. Playback independently waits for all four channels of every occupied slot. Preview mode rewinds at −1. A delay with high nibble 1 chooses a random offset and high nibble 2 reuses the last choice.
+
+The comparison covers 936 ticks across all 18 sequences in normal and preview mode. It checks both cursors and group counts, frame resets, channel readiness, callback addresses, animation positions and ordered service calls. These isolated cases inject completion pulses and intercept binding. A separate playback comparison uses the actual animation files.
+
+The [LZ10 decoder](../game/resources.hpp) expands all 126 animation files byte for byte against 020069E4. On entry, 020978EC submits a full group at priority 10. The worker at 02097A50 reads the request ring and inserts each file into the first free cache slot. Playback consumes one matching entry at a time. The headless harness runs the worker synchronously. It compares the first clip of each file through the final task signal, including 3,003 updates across all 18 sequences. Model allocation and graphics binding remain external.
+
+The model clock at 02098968 uses separate end and threshold pulse bits. Models 28 through 30 wrap only if the corresponding model 25 through 27 finished earlier in that pass. Sequence 12 uses callbacks 02098F14 and 02098C38 to place models at random X and Z coordinates, reset paired animation tracks and trigger sound 192.
+
+The frame scheduler at 02096028 sorts 24 records by unsigned priority, preserving ties. It draws the first two before changing camera state. Timing uses VCOUNT and the number of VBlanks elapsed during submission. Equipment sequences budget three display frames and partner sequences budget two. Holding A in preview adds nine waits. The tests cover every scanline with zero through three elapsed VBlanks, including counter wraparound.
 
 These comparisons check selected state fields and service calls. GPU output, video decompression, physical storage, asset binding, device initialization, sound and parts of sprite handling remain external. The browser player still uses the existing execution path.
 
@@ -333,5 +399,5 @@ For a mismatch, check the first divergent frame in this order.
 1. Trace the callers that choose camera poses and clipping planes. Compare the reconstructed matrices with captures from gameplay.
 2. Trace the HUD and sprite updates at 020A0970 and 020A0188, the remaining tool-specific callbacks and the resource services in the awakening session. Investigate the consumer of settled particles before assigning a lifetime.
 3. Switch complete calls to native execution where no intermediate device event is observable. Preserve the resumable path for mid-call snapshots. Verify slot restoration, audio and rapid circles before packaging.
-4. Continue map ground resolution at 0209F0EC and the alternate player update at 0209EA6C. Follow the remaining producers of field requests 3 and 11 and the briefing handoff.
-5. Trace upstream party selection and command predicates, then the remaining per-frame controllers and stage updates. Expand the encounter comparison to include a complete field-to-battle replay and the Ultimate return path before considering browser dispatch.
+4. Continue at phase four of 020D59BC (020C55A8), then follow text playback at 020C5CF4. Trace large actor behavior and event argument changes. Identify the producer of field request 11.
+5. Trace Ultimate model registration at 02098770, the partner setup routines from 020985F8 and the camera update at 02096728. Extend the field replays to additional enemy and stage callbacks, including linked input and the scene following a victory.

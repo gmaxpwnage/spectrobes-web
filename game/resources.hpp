@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace spectrobes {
 
@@ -44,6 +45,69 @@ struct Pack {
         return end > begin ? payload.slice(begin, end-begin) : Bytes{};
     }
 };
+
+// Apl_Kan files use nested "pack" directories. Offsets are relative
+// to the directory at +32. Entry zero holds the subfile count.
+inline Bytes fieldEntry(Bytes file, unsigned index) {
+    if (file.word(0) != 0x6B636170 || !file.contains(32, 8)) return {};
+    const auto directory = file.slice(32, file.size-32);
+    if (index >= directory.word(0)/8 || !directory.contains(index*8, 8)) return {};
+    return directory.slice(directory.word(index*8), directory.word(index*8+4));
+}
+
+// 020069E4 selects a decoder from the high nibble. Ultimate animations
+// use LZ10. Backreferences may overlap the growing output.
+inline std::optional<std::vector<uint8_t>> unpackLz10(Bytes input) {
+    if (!input.contains(0, 4) || input.data[0] != 0x10) return {};
+    const size_t length = input.word(0) >> 8;
+    if (!length || (length+8)/9 > input.size-4) return {};
+    std::vector<uint8_t> output;
+    output.reserve(length);
+    size_t pos = 4;
+    while (output.size() < length) {
+        if (!input.contains(pos, 1)) return {};
+        const unsigned flags = input.data[pos++];
+        for (unsigned bit = 128; bit && output.size() < length; bit >>= 1) {
+            if (!(flags & bit)) {
+                if (!input.contains(pos, 1)) return {};
+                output.push_back(input.data[pos++]);
+                continue;
+            }
+            if (!input.contains(pos, 2)) return {};
+            const unsigned pair = (input.data[pos] << 8) | input.data[pos+1];
+            pos += 2;
+            const unsigned count = (pair >> 12) + 3, distance = (pair & 4095) + 1;
+            if (distance > output.size() || count > length-output.size()) return {};
+            for (unsigned i = 0; i < count; ++i)
+                output.push_back(output[output.size()-distance]);
+        }
+    }
+    return output;
+}
+
+// BIOS RLUnComp (SWI 14). A run stores one value, a literal block
+// stores each byte. Stop at the declared length before pack padding.
+inline std::optional<std::vector<uint8_t>> unpackRl(Bytes input) {
+    if (!input.contains(0,4) || input.data[0] != 0x30) return {};
+    const size_t length = input.word(0) >> 8;
+    if (!length || (length+64)/65 > input.size-4) return {};
+    std::vector<uint8_t> output;
+    output.reserve(length);
+    size_t pos = 4;
+    while (output.size() < length) {
+        if (!input.contains(pos,1)) return {};
+        const unsigned code = input.data[pos++];
+        const bool run = code & 128;
+        const size_t count = (code & 127) + (run ? 3 : 1);
+        if (count > length-output.size() || !input.contains(pos,run ? 1 : count)) return {};
+        if (run) output.insert(output.end(),count,input.data[pos++]);
+        else {
+            output.insert(output.end(),input.data+pos,input.data+pos+count);
+            pos += count;
+        }
+    }
+    return output;
+}
 
 struct ClipBank {
     Bytes file;

@@ -13,6 +13,9 @@
 #include "movie_probe.hpp"
 #include "map_probe.hpp"
 #include "player_probe.hpp"
+#include "symbol_probe.hpp"
+#include "briefing_probe.hpp"
+#include "command_map_probe.hpp"
 #include "message_probe.hpp"
 #include "object_probe.hpp"
 #include "model_probe.hpp"
@@ -20,10 +23,15 @@
 #include "scene_probe.hpp"
 #include "combat_probe.hpp"
 #include "action_probe.hpp"
+#include "command_probe.hpp"
+#include "input_probe.hpp"
 #include "actor_probe.hpp"
 #include "unit_probe.hpp"
 #include "script_probe.hpp"
 #include "encounter_probe.hpp"
+#include "lineup_probe.hpp"
+#include "field_probe.hpp"
+#include "ultimate_probe.hpp"
 #include "followup_probe.hpp"
 #include "animation_probe.hpp"
 #include <cassert>
@@ -259,11 +267,13 @@ static void testToolPanel() {
 int main() {
     scene_test::testScenes();
     player_test::testPlayer();
+    symbol_test::testSymbol();
     message_test::testWipe();
     object_test::testObjects();
     unit_test::testUnit();
     script_test::testScript();
     encounter_test::testPrograms();
+    ultimate_test::testUltimate();
     animation_test::testTrack();
     contact_test::testContacts();
     combat_test::testCombat();
@@ -271,6 +281,7 @@ int main() {
     replay_test::replayTitle(true);
     movie_test::testMovie();
     map_test::testMap();
+    briefing_test::testBriefing();
     options_test::testOptions();
     grid_test::testCapture();
     lifecycle_test::testLifecycle();

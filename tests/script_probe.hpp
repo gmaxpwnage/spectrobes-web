@@ -123,7 +123,7 @@ extern "C" void createUnit(const uint8_t* image, unsigned length, const int32_t*
         u.index, u.slot, int(u.side), s.phase, u.flags, u.effects, u.pending, u.direction,
         u.friction, u.limit, u.gravity, u.bounce, u.radius, u.knockbackScale, u.center.x,
         u.center.y, u.altitude, u.home.x, u.home.z, u.home.y, u.rotation[0].angle,
-        s.animation.speed, u.scale, u.shadowScale, s.previousPhase, s.interval,
+        s.animation.speed, u.scale, u.shadowScale, s.previousPhase, u.commandStyle,
         entry.home.x, entry.home.z, entry.home.y
     };
     for (int v : result) *p++ = v;

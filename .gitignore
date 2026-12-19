@@ -2,3 +2,4 @@
 *.sav
 *.wasm
 build/
+__pycache__/

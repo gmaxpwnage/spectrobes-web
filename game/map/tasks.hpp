@@ -51,7 +51,7 @@ struct Tasks {
 private:
     // 02099AF0. Completion tests the sum before either screen steps.
     template<class Host>
-    void fadeIn(Field& field, const Save& save, Transition& transition, Host& host) {
+    void fadeIn(Field& field, Save& save, Transition& transition, Host& host) {
         host.setVolume(0, 13);
         const int sum = top + bottom;
         auto step = [](int brightness) {
@@ -70,7 +70,7 @@ private:
             queue(field, event);
             if (event == 618) transition.pendingMusic = true;
         }
-        savedMusic = transition.music;
+        save.fieldMusic = savedMusic = transition.music;
         ready = true;
     }
 

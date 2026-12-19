@@ -1,7 +1,6 @@
 #pragma once
 
 #include "scene.hpp"
-#include "unit_script.hpp"
 #include "../resources.hpp"
 #include <optional>
 
@@ -73,28 +72,6 @@ struct Stage {
         const auto& p = formations[row][slot];
         if (side) return {int16_t(arena.width+255-p.x), int16_t(arena.depth+255-p.y)};
         return {int16_t(p.x+256), int16_t(p.y+256)};
-    }
-};
-
-struct Lineup {
-    std::array<RosterEntry, 3> members{};
-    uint16_t formation = 0;
-
-    // The persistent team record is 888 bytes, with three 112-byte
-    // roster slots at the front. Keep their addresses as stable IDs.
-    static std::optional<Lineup> decode(Bytes record, uint32_t address) {
-        if (!record.contains(0, 888)) return {};
-        Lineup team;
-        team.formation = record.half(784);
-        for (unsigned i = 0; i < team.members.size(); ++i) {
-            const auto entry = record.slice(112*i, 112);
-            team.members[i] = {
-                address + 112*i, entry.half(44), entry.half(46), entry.half(36),
-                int16_t(entry.half(48)), int16_t(entry.half(52)), entry.half(50), entry.half(54),
-                {int32_t(entry.word(100)), int32_t(entry.word(108)), int32_t(entry.word(104))}
-            };
-        }
-        return team;
     }
 };
 

@@ -18,10 +18,23 @@ struct Host {
     void clearFirst() { mark(5); }
     void clearSecond() { mark(6); }
     void loadScript(int) { mark(7); }
+    void closeWindows() {}
+    void endScript(unsigned) {}
+    void complete(unsigned) {}
+    void fade(int,int) {}
+    void effect(unsigned) {}
+    void stopEffect(unsigned,unsigned) {}
+    int playing(int) { return -1; }
+    void stop(int) {}
+    void play(int,unsigned) {}
+    void volume(int,int) {}
+    template<class Layout> void layout(const Layout&) {}
+    template<class Commands, class Result>
+    bool executeCommand(Message& m, Commands&, Result) { return execute(m); }
     void graphics() { mark(8); }
     void portraits() { mark(9); }
     void windows() { mark(10); }
-    int random(int n) { assert(n == 256); return 17; }
+    int random(int n) { assert(n == 256 || n == 255); return 17; }
     void draw(const Wipe&, bool opening) { mark(opening ? 11 : 12); }
     const uint8_t* patterns() { return times; }
     bool execute(Message& m) { mark(13); ++m.step; return true; }

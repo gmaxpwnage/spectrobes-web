@@ -18,7 +18,9 @@ from movie_reference import compare_movies
 from map_reference import compare_map
 from message_reference import compare_messages, compare_wipe
 from object_reference import compare_objects
-from player_reference import compare_player
+from player_reference import compare_player, compare_meshes
+from symbol_reference import compare_symbols, compare_rooms
+from briefing_reference import compare_briefing
 from scene_reference import compare_opening, compare_records, compare_tasks, compare_battles, compare_follow
 from combat_reference import compare_combat, compare_battle_view
 from animation_reference import compare_tracks
@@ -29,6 +31,11 @@ from script_reference import compare_children, compare_programs, compare_actor_p
 from followup_reference import compare_followups, compare_initializers, compare_interruptions
 from contact_reference import compare_contacts, compare_reactions, compare_impacts
 from unit_reference import compare_motion, compare_unit_scripts
+from ultimate_reference import compare_ultimate
+from field_reference import compare_field_replay
+from lineup_reference import compare_lineups
+from input_reference import compare_input
+from command_reference import compare_commands
 from action_reference import compare_actions, compare_turns, compare_collisions
 from model_reference import compare_models
 from title_reference import compare_prompt, compare_menu, compare_intro, compare_checks, compare_logos
@@ -40,13 +47,13 @@ from unicorn.arm_const import (UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_SP,
                                UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)
 
 
-def call(entry, *args):
+def call(entry, *args, count=1000000):
     stop = 0x023F0000
     arm.reg_write(UC_ARM_REG_SP, 0x023FF000)
     arm.reg_write(UC_ARM_REG_LR, stop)
     for reg, arg in zip((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3), args):
         arm.reg_write(reg, arg)
-    arm.emu_start(entry, stop, count=1000000)
+    arm.emu_start(entry, stop, count=count)
     assert arm.reg_read(UC_ARM_REG_PC) == stop
     return arm.reg_read(UC_ARM_REG_R0)
 
@@ -303,9 +310,13 @@ compare_map(arm, call, native)
 compare_tasks(arm, call, native)
 compare_follow(arm, call, native)
 compare_player(arm, call, native)
-compare_messages(arm, call, native)
+compare_meshes(arm, call, native, rom)
+compare_symbols(arm, call, native)
+compare_rooms(arm, call, native, rom)
+compare_messages(arm, call, native, rom)
 compare_wipe(arm, call, native)
 compare_objects(arm, call, native)
+compare_briefing(arm, call, native)
 
 # Overlay 4 replaces the map for combat.
 arm = Uc(UC_ARCH_ARM, UC_MODE_ARM)
@@ -345,4 +356,14 @@ compare_encounter(arm, call, native, rom)
 compare_controllers(arm, call, native)
 compare_leader_input(arm, call, native)
 compare_effects(arm, call, native)
+compare_commands(arm, call, native)
+compare_input(arm, call, native)
+compare_lineups(arm, call, native, rom)
+compare_field_replay(arm, call, native, rom)
 compare_tracks(arm, call, native)
+
+arm = Uc(UC_ARCH_ARM, UC_MODE_ARM)
+arm.mem_map(0x02000000, 0x400000)
+for image in (rom.loadArm9().sections[0], rom.loadArm9Overlays()[9]):
+    arm.mem_write(image.ramAddress, bytes(image.data))
+compare_ultimate(arm, call, native, image.data, rom)

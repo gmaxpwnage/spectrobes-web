@@ -21,12 +21,22 @@ constexpr int comboIndex(uint16_t firstId, uint16_t secondId, int a, int b, bool
     return kinds[a - 1][b - 1] + (a == b && bothSecondForm);
 }
 
+struct Equipment {
+    std::array<bool, 4> enabled{true, false, false, false};
+    int16_t firstPower = 0, secondPower = 0;
+    bool hasUltimate = false;
+    uint8_t ultimate = 0;
+    bool allowLinkedItem = false, allowLinkedUltimate = false;
+};
+
 struct Actions {
     static constexpr int unit = 1 << 19, full = 4 * unit;
     static constexpr uint16_t shoulders = 0x300;
     int charge = 0, reserve = 0;
     uint16_t mode = 0, page = 0, subpage = 0, lock = 0;
     uint16_t heldSelect = 0, age = 0;
+    uint16_t soundDelay = 0, selectedPartner = 0;
+    Equipment equipment;
     bool bothPressed = false;
     std::array<Partner, 2> partners{};
     std::array<int16_t, 3> firstDelay{}, secondDelay{};
@@ -34,7 +44,7 @@ struct Actions {
 
     // 0209C2F8. The local team hears a cue at each quarter boundary.
     template<class Host>
-    void replenish(bool local, Host& host) {
+    void replenish(bool local, Host&& host) {
         const int previous = charge;
         charge = std::min(full, charge + 0x4445);
         if (local && ((charge ^ previous) & unit)) host.sound(charge == full ? 64 : 65);
@@ -42,8 +52,8 @@ struct Actions {
 
     // 0209BC04. All six predicates run before any action can consume input.
     template<class Host>
-    void tick(Combat& battle, unsigned side, uint16_t held, uint16_t pressed,
-              bool scripted, Host& host) {
+    void tick(Combat& battle, unsigned side, uint16_t held, uint16_t released,
+              bool scripted, Host&& host) {
         constexpr uint16_t keys[] = {1, 2, 0x400, 0x800, 0x200, 0x100};
         if (mode <= 1) host.select(mode, page);
         if (page == 2) host.advance(subpage);
@@ -52,7 +62,7 @@ struct Actions {
         for (int i = 0; i < 6; ++i) {
             if ((available & (1u << (4*i))) && host.execute(i, keys[i])) break;
         }
-        if (mode == 1 && (available & 0xff0000) == 0x220000 && (pressed & shoulders)) {
+        if (mode == 1 && (available & 0xff0000) == 0x220000 && (released & shoulders)) {
             if (side == battle.local) {
                 host.sound(1);
                 host.notice(8, 184);

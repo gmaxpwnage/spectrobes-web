@@ -9,6 +9,7 @@ namespace encounter_test {
 using namespace spectrobes::battle;
 
 struct Services : scene_test::Arena, BattleModels {
+    void notice(int, int) {}
     void playSound(unsigned, unsigned) {}
     void audioControl(unsigned, unsigned) {}
     void unitCallback(uint32_t, unsigned, Unit&) { assert(false && "unhandled unit controller"); }
@@ -119,6 +120,16 @@ inline void testPrograms() {
 }
 
 #ifdef REFERENCE_TEST
+extern "C" void enemyRing(const int32_t* scales, int* p) {
+    Actor ring;
+    ring.retire = p[3];
+    updateEnemyRing(ring, p[0], p[1], p[2], scales);
+    p[0] = ring.scale.x;
+    p[1] = ring.scale.y;
+    p[2] = ring.modelFlags;
+    p[3] = ring.retire;
+}
+
 extern "C" bool actorEffect(const uint8_t* image, unsigned length, const int32_t* sine, int* p) {
     Actor actor;
     CameraRig camera(0);

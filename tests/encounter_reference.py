@@ -170,6 +170,20 @@ def compare_controllers(arm, call, native):
         0x020A4CC4, 0x020A4568, 0x020A9EF4, 0x020A9EB8, 0x020A9CA8, 0x020A9DC8,
         0x020A9A20, 0x020A99A4, 0x020A9B1C, 0x020A9AA0, 0x020AA794, 0x020A9C18,
         0x020A9B9C, 0x020A4A64, 0x020A5D78, 0x020A5D84, 0x020A5D90,
+        0x020B79DC, 0x020B7A58, 0x020B7AF4, 0x020B7B70, 0x020B7BF0, 0x020B7C6C,
+        0x020B7CEC, 0x020B7D68, 0x020B7DE8, 0x020B7E64, 0x020B80D4, 0x020B8150,
+        0x020B81D0, 0x020B824C, 0x020B82CC, 0x020B8348, 0x020B85D0, 0x020B864C,
+        0x020B86FC, 0x020B8778, 0x020B89C0, 0x020B8A3C, 0x020B8B0C, 0x020B8B88,
+        0x020B8DD0, 0x020B8E4C, 0x020B8EEC, 0x020B8F68, 0x020B9200, 0x020B927C,
+        0x020B9318, 0x020B9394, 0x020B9414, 0x020B9490, 0x020B9510, 0x020B958C,
+        0x020B960C, 0x020B9688, 0x020B9708, 0x020B9784, 0x020B9804, 0x020B9880,
+        0x020B991C, 0x020B9998, 0x020B9C08, 0x020B9C84, 0x020B9D04, 0x020B9D80,
+        0x020B9E00, 0x020B9E7C, 0x020B9F1C, 0x020B9F98, 0x020BA018, 0x020BA094,
+        0x020BA114, 0x020BA190, 0x020BA210, 0x020BA28C, 0x020BA350, 0x020BA3CC,
+        0x020BA498, 0x020BA514, 0x020BA5D8, 0x020BA654, 0x020BA8E0, 0x020BA95C,
+        0x020BA9DC, 0x020BAA58, 0x020BAAD8, 0x020BAB54, 0x020BABD4, 0x020BAC50,
+        0x020BACD0, 0x020BAD4C, 0x020BAE1C, 0x020BAE98, 0x020BAF18, 0x020BAF94,
+        0x020BB014, 0x020BB090, 0x020BB920, 0x020BB99C,
     ]
     image = bytes(arm.mem_read(BASE, CTX-BASE))
     atan = bytes(arm.mem_read(0x02075D80, 512))
@@ -298,9 +312,12 @@ def compare_effects(arm, call, native):
         0x020AFC14, 0x020B01F8, 0x020B0348, 0x020B0398, 0x020B03E8, 0x020B05E0, 0x020B0C08,
         0x020B0C20, 0x020B0C90, 0x020B10D4, 0x020B16F0, 0x020B1A58, 0x020B1D6C, 0x020B203C,
         0x020B2270, 0x020B22E4, 0x020B246C, 0x020B24F4, 0x020B2664, 0x020B2850, 0x020B2C34,
-        0x020B2D0C, 0x020B3128, 0x020B3BAC, 0x020B3D60, 0x020B41C0, 0x020B43E0, 0x020B5518,
+        0x020B2D0C, 0x020B3128, 0x020B3BAC, 0x020B3D60, 0x020B4190, 0x020B41C0, 0x020B43E0, 0x020B5518,
         0x020B57E8, 0x020B5828, 0x020B5868, 0x020B58A8, 0x020B58E8, 0x020B5928, 0x020B5968,
         0x020B59A8, 0x020B59DC, 0x020B5E88, 0x020B5EAC, 0x020B5F18,
+        0x020ABA70, 0x020AF7E0, 0x020AF8D4, 0x020B0E40, 0x020B1E0C, 0x020B25D8, 0x020B29A4,
+        0x020B2B94, 0x020B2FE4, 0x020B39E8, 0x020B4150, 0x020B5558, 0x020B5790,
+        0x020AE9C4, 0x020AEAA4, 0x020B1014,
     ]
     native.actorEffect.restype = c.c_bool
     for tag in tags:
@@ -309,6 +326,7 @@ def compare_effects(arm, call, native):
             direction = rng.randrange(-0x10000000, 0x10000000)
             arm.mem_write(FIELD, bytes(788))
             arm.mem_write(FIELD+72, pack("<i", direction))
+            arm.mem_write(FIELD+748, pack("<I", FIELD+1024))
             arm.mem_write(FIELD+140, pack("<i", 42))
             arm.mem_write(camera+54, pack("<hh", pitch, yaw))
             call(tag, CTX, FIELD)
@@ -317,3 +335,23 @@ def compare_effects(arm, call, native):
             expected = [read(arm, FIELD+j, "i") for j in (84, 88, 140, 204, 208)]
             assert result[:] == expected, (hex(tag), i, result[:], expected)
     print(f"Matched {16*len(tags):,} camera-facing and projectile updates across {len(tags)} handlers")
+    scales = bytes(arm.mem_read(0x020C9A9C, 128))
+    arm.mem_write(0x02089AF4, pack("<I", SAVE))
+    owner = FIELD+1024
+    for case in range(512):
+        side, retired = case & 1, case >> 1 & 1
+        hp = 100 if case & 4 else 0
+        age = 359 + (case >> 3 & 1)
+        radius = (case >> 4)*4096 + 2047
+        arm.mem_write(SAVE+2448+side*888+846, pack("<H", age))
+        arm.mem_write(owner+100, pack("<H", hp))
+        arm.mem_write(owner+180, pack("<i", radius))
+        arm.mem_write(FIELD+46, pack("<BxHH", retired*2, side, 15))
+        arm.mem_write(FIELD+748, pack("<I", owner))
+        call(0x020B41E4, CTX, FIELD)
+        state = (c.c_int*4)(radius, hp, age, retired)
+        native.enemyRing(scales, state)
+        expected = [read(arm, FIELD+220, "i"), read(arm, FIELD+224, "i"),
+                    read(arm, FIELD+50, "H"), read(arm, FIELD+46, "B") >> 1]
+        assert state[:] == expected, (case, state[:], expected)
+    print("Matched 512 enemy ring scale, charge and retirement updates")

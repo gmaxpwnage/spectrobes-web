@@ -1,9 +1,10 @@
 #pragma once
 
 #include "scene.hpp"
+#include "commands.hpp"
 #include "actor_script.hpp"
 #include "roster.hpp"
-#include "stage.hpp"
+#include "field_battle.hpp"
 #include "actor_setup.hpp"
 #include "followups.hpp"
 #include "hit_reactions.hpp"
@@ -19,6 +20,7 @@ class Programs : public Services {
     Scene& scene;
     unsigned encounterId = 0;
     ScriptImage image;
+    std::optional<FieldBattle> fieldBattle;
 
     struct Channel {
         Programs& runtime;
@@ -111,7 +113,7 @@ public:
         if (!s.initialize(unit, index, entry, health(index), index / 3, facing, origin,
                           scene.argument & 2, scene.arena.shadowScales)) return false;
         attachments[index] = -1;
-        wanderTicks[index] = queued[index] = 0;
+        wanderTicks[index] = 0;
         scene.turns[unit.side].slots[unit.slot].interval = s.interval;
         this->bindUnit(index, unit, s.animation);
         return true;
@@ -128,6 +130,51 @@ public:
         return false;
     }
 
+    bool enterField(Bytes save, uint32_t address, Bytes localized) {
+        const auto& resources = this->resources;
+        const auto catalog = BattleCatalog::usa(resources.main, localized);
+        auto field = FieldBattle::prepare(save, address, catalog);
+        if (!field) return false;
+        const auto stage = Stage::decode(resources.main, resources.overlay, field->encounter, field->local);
+        if (!stage) return false;
+        this->party() = *Party::decode(save);
+        field->begin(scene, save);
+        fieldBattle = *field;
+        return deployField(*stage);
+    }
+
+    // The shared battle records outlive both overlays. Preserve the homes
+    // written at first deployment and use the final HP from 0209C4DC.
+    bool resumeField() {
+        if (!fieldBattle || scene.allocated || scene.combat.result != 6 ||
+            !scene.combat.combo) return false;
+        auto& field = *fieldBattle;
+        const auto& resources = this->resources;
+        const auto stage = Stage::decode(resources.main, resources.overlay, field.encounter, field.local);
+        if (!stage) return false;
+        scene.begin(scene.combat.mode, 2);
+        scene.combat.local = field.local;
+        scene.camera = CameraRig(field.local);
+        scene.controls.players.resize(2);
+        scene.top = scene.bottom = 0;
+        for (unsigned side = 0; side < 2; ++side) {
+            const auto& record = scene.records.sides[side];
+            auto& team = field.teams[side];
+            team.stages = {record.attackStage, record.defenseStage, record.speedStage, record.reserveStage};
+            for (unsigned i = 0; i < 3; ++i) team.members[i].hp = record.hp[i];
+            scene.actions[side].bothPressed = false;
+        }
+        return deployField(*stage);
+    }
+
+private:
+    bool deployField(const Stage& stage) {
+        for (auto& slot : partyScripts) slot.reset();
+        for (auto& slot : actorScripts) slot.reset();
+        return deployTeams(stage, fieldBattle->encounter, fieldBattle->teams);
+    }
+
+public:
     // Decode and validate both teams before changing the field. Leaders
     // are deployed first because the two partners can be relative to them.
     bool deployTeams(const Stage& stage, unsigned encounter, std::array<Lineup, 2>& teams) {
@@ -147,6 +194,7 @@ public:
         scene.arena = stage.arena;
         scene.arena.shadowScales = scales;
         for (unsigned side = 0; side < 2; ++side) {
+            teams[side].apply(scene, side);
             for (unsigned slot = 0; slot < 3; ++slot) {
                 auto& entry = teams[side].members[slot];
                 if (!entry.kind) continue;
@@ -235,11 +283,28 @@ public:
 
     void control(unsigned index, Actor& actor) {
         const auto update = actorScript(index).update;
-        if (!updateEffect(controllerTag(image, update), actor, scene.camera, this->movementTables()))
+        const auto tag = controllerTag(image, update);
+        if (tag == 0x020B41E4 && unsigned(actor.owner) < partyScripts.size()) {
+            updateEnemyRing(actor, scene.units[actor.owner].radius, health(actor.owner),
+                            scene.actions[actor.side].age, scene.arena.shadowScales);
+            return;
+        }
+        if (!updateEffect(tag, actor, scene.camera, this->movementTables()))
             this->actorCallback(update, index, actor);
     }
 
-    std::array<uint16_t, 6> queued{};
+    uint32_t commandDefinition(unsigned index) {
+        return index < partyScripts.size() && partyScripts[index] ? script(index).definition : 0;
+    }
+
+    uint16_t held(unsigned side) const { return scene.controls.buttons(side).held; }
+    uint16_t released(unsigned side) const { return scene.controls.buttons(side).released; }
+
+    CommandMenu<Programs> commands(unsigned side) {
+        const auto keys = scene.controls.buttons(side);
+        return {*this, image, scene, side, keys.held, keys.pressed, keys.released};
+    }
+
 
     // 0209B054 invokes the primary callback before the turn callback.
     // A wandering unit picks a direction, then accelerates for 30 ticks.
@@ -283,8 +348,8 @@ public:
         switch (s.secondary) {
             case 0x0209BBFC: break;
             case 0x0209EAE8:
-                if (queued[index]) unit.request(queued[index]);
-                queued[index] = 0;
+                if (unit.queued) unit.request(unit.queued);
+                unit.queued = 0;
                 break;
             case 0x0209EBA8: case 0x0209EBF4:
                 turns.skip(unit.slot, s.secondary == 0x0209EBF4);

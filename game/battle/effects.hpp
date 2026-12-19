@@ -10,7 +10,7 @@ namespace spectrobes::battle {
 // has its own constant, in the same 20.12 units as the actor position.
 inline std::optional<int> effectHeight(uint32_t tag) {
     switch (tag) {
-        case 0x020B41C0: return 0;
+        case 0x020B4190: case 0x020B41C0: return 0;
         case 0x020B3128: return 3434;
         case 0x020AD330: return 17408;
         case 0x020AB6B4: return 17933;
@@ -84,10 +84,30 @@ inline void faceCamera(Actor& actor, const CameraRig& camera) {
     actor.rotation[1].angle = -camera.pitch * 4096;
 }
 
+// 020B41E4. This attached effect follows the owner's collision radius.
+// Its model flags change on the frame the enemy can use a charged action.
+inline void updateEnemyRing(Actor& ring, int radius, int hp, unsigned age, const int32_t* scales) {
+    if (scales) ring.scale.x = ring.scale.y = scales[(radius >> 12) & 15];
+    ring.modelFlags = age == 360 ? 0 : 4;
+    if (!hp) ring.retire = true;
+}
+
 inline bool updateEffect(uint32_t tag, Actor& actor, const CameraRig& camera, MovementTables tables) {
     if (!tag) return true;
+    // Upright sprites follow the camera yaw but keep their own pitch.
+    switch (tag) {
+        case 0x020ABA70: case 0x020AF7E0: case 0x020AF8D4: case 0x020B0E40:
+        case 0x020B1E0C: case 0x020B25D8: case 0x020B29A4: case 0x020B2B94:
+        case 0x020B2FE4: case 0x020B39E8: case 0x020B4150: case 0x020B5558:
+        case 0x020B5790:
+            actor.rotation[0].angle = camera.yaw * 4096;
+            return true;
+    }
     const auto height = effectHeight(tag);
-    if (tag == 0x020A1FF0 || height) {
+    // These three wrappers copy the owner's yaw before tail-calling
+    // 020A1FF0, which immediately overwrites it with the camera yaw.
+    if (tag == 0x020A1FF0 || tag == 0x020AE9C4 || tag == 0x020AEAA4 ||
+        tag == 0x020B1014 || height) {
         faceCamera(actor, camera);
         if (height) actor.altitude = *height;
         return true;

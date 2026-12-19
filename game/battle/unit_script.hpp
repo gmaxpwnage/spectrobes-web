@@ -72,7 +72,8 @@ struct UnitScript : ScriptCursor {
         primary = 0x0209BC00;
         secondary = 0x0209BBFC;
         cursor = 0x020C0F8C;
-        interval = uint16_t(field(16));
+        u.commandStyle = uint16_t(field(16));
+        interval = uint16_t(field(20));
         phase = field(32) >> 16;
         previousPhase = 1;
         animation.speed = int32_t(field(80));

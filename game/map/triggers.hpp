@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../geometry.hpp"
+#include "../resources.hpp"
 #include <algorithm>
 #include <vector>
 
@@ -43,6 +44,40 @@ struct Trigger {
 
 struct Triggers {
     std::vector<Trigger> entries;
+
+    // 020AD128. The trigger block follows the optional encounter and
+    // actor blocks in the decompressed room directory.
+    template<class Host>
+    static std::optional<Triggers> load(Bytes directory, Host& host) {
+        const auto header = fieldEntry(directory, 1);
+        if (header.size != 56) return {};
+        Triggers result;
+        const unsigned sections = header.half(42);
+        if (!(sections & 32)) return result;
+        const unsigned index = 2 + !!(sections & 16) + !!(sections & 2) + (sections & 1);
+        const auto block = fieldEntry(directory, index);
+        const auto count = block.word(0);
+        if (count > 16 || !block.contains(0, 4+52*count)) return {};
+        for (unsigned i = 0; i < count; ++i) {
+            const auto record = block.slice(4+52*i, 52);
+            auto vector = [&](unsigned p) {
+                return Vector3{int32_t(record.word(p)), int32_t(record.word(p+4)),
+                               int32_t(record.word(p+8))};
+            };
+            Trigger t;
+            t.start = vector(0);
+            t.end = vector(12);
+            t.impulse = vector(24);
+            t.event = int32_t(record.word(36));
+            t.flags = record.word(40);
+            t.enableFlag = int32_t(record.word(44));
+            t.disableFlag = int32_t(record.word(48));
+            t.enabled = t.enableFlag == -1;
+            result.entries.push_back(t);
+        }
+        result.refresh(host);
+        return result;
+    }
 
     // 020ACE3C. A disabling condition takes precedence over an enabling one.
     template<class Host>
