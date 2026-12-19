@@ -183,6 +183,7 @@ def replay_events(arm,call,native,overlay,offsets,localized,scripts):
     arm.mem_write(0x020D8DF4,pack('<I',FIELD))
     out = (c.c_uint32*(1024*52))()
     total = finished = jumps = lines = 0
+    dialogue_states = set()
     try:
         for event,script in enumerate(scripts):
             for flags in (0,0xffffffff):
@@ -228,6 +229,8 @@ def replay_events(arm,call,native,overlay,offsets,localized,scripts):
                     total += 1
                 finished += int(not live or expected[5] != 0)
                 lines += int(bool(expected[-1]))
+                if expected[-1] and external and expected[2] == 4:
+                    dialogue_states.add(bytes(arm.mem_read(CTX,0x1000)))
                 jumps += int(expected[0] != event)
     finally:
         for handle in handles:
@@ -235,6 +238,22 @@ def replay_events(arm,call,native,overlay,offsets,localized,scripts):
         arm.ctl_remove_cache(0x020C12C4,0x020C13D4)
     print(f"Matched {total} field script frames, {finished} endings or exits, {jumps} redirected runs")
     print(f"Matched {lines} dialogue line selections")
+    check_portrait_skips(arm,call,dialogue_states)
+
+
+def check_portrait_skips(arm,call,states):
+    # Probe the handlers individually. Intervening drawing phases still
+    # belong to the host, so this does not advance the replay's frame count.
+    assert states
+    handlers = [(4,0x020C55A8),(6,0x020C4C6C),(9,0x020C288C)]
+    for state in states:
+        arm.mem_write(CTX,state)
+        assert read(arm,CTX+0xDB0) == 3 or read(arm,CTX+0xDB4) == 1
+        for phase,handler in handlers:
+            arm.mem_write(CTX+0xDF0,pack('<I',phase))
+            assert call(handler,CTX) == 0xffffffff
+            assert read(arm,CTX+0xDF0) == phase+1
+    print(f"Checked immediate portrait transitions in {len(states)} dialogue states")
 
 
 def compare_field_commands(arm,call,native):
