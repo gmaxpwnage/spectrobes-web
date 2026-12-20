@@ -6,6 +6,13 @@
 
 namespace spectrobes::map {
 
+// 020A13A4 turns a keypad direction (8 is up, 6 is right) into a heading.
+// Anything else faces down.
+inline uint16_t keypadHeading(unsigned direction) {
+    constexpr unsigned turns[] = {0, 7, 0, 1, 6, 0, 2, 5, 4, 3};
+    return uint16_t(direction < 10 ? turns[direction] * eighthTurn : 0);
+}
+
 // 0209DF44 and 0209E000. The angle lookup uses 128 steps per octant.
 struct Walk {
     bool active = false, run = false, ignoreGround = false;
@@ -84,10 +91,7 @@ struct Player {
             animate(save, host);
             if (!walk.ignoreGround) resolveGround(save, field, tasks, host);
         } else {
-            // 020A13A4 uses keypad directions for the final pose.
-            constexpr unsigned directions[] = {0, 7, 0, 1, 6, 0, 2, 5, 4, 3};
-            const unsigned index = walk.facing < 10 ? walk.facing : 0;
-            heading = save.location.heading = directions[index] * eighthTurn;
+            heading = save.location.heading = keypadHeading(walk.facing);
             speed = 0;
             animate(save, host);
             walk.active = false;

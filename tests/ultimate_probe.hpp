@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../game/ultimate.hpp"
+#include "../game/ultimate_cast.hpp"
 
 #include <cassert>
 
@@ -19,6 +19,73 @@ struct Audio {
     void playClip(unsigned id) { push(5, id); }
     void fadeSound(unsigned length) { push(6, length); }
 };
+
+// Records bindings as (kind, a, b, c). Handles carry the resource number.
+struct CastHost {
+    std::vector<uint32_t> events;
+    void push(uint32_t kind, uint32_t a = 0, uint32_t b = 0, uint32_t c = 0) {
+        events.insert(events.end(), {kind, a, b, c});
+    }
+    static constexpr uint32_t handle = 0x10000;
+    uint32_t unpack(uint32_t resource) { push(1, resource); return handle + resource; }
+    uint32_t load(uint32_t resource) { push(2, resource); return handle + resource; }
+    bool hasTextures(uint32_t model) { return (model - handle) % 3 == 0; }
+    void bindTexturedModel(unsigned slot, uint32_t model, uint32_t parameter) {
+        push(3, slot, model - handle, parameter);
+    }
+    void bindModel(unsigned slot, uint32_t model, uint32_t parameter) {
+        push(4, slot, model - handle, parameter);
+    }
+    void shareModel(unsigned slot, unsigned source, uint32_t parameter) { push(5, slot, source, parameter); }
+    void bindTexture(unsigned slot, uint32_t texture) { push(6, slot, texture - handle); }
+    uint16_t attachAnimation(unsigned slot, unsigned track, uint32_t resource, int32_t clip) {
+        push(7, slot | track << 8, resource, uint32_t(clip));
+        return 30;
+    }
+    void loadItem(unsigned, unsigned id) { push(8, id); }
+    void clearTexture(unsigned slot) { push(9, slot); }
+    bool preload(unsigned, unsigned) { return true; }
+};
+
+inline void testCast() {
+    CastHost host;
+    DisplayRecords records{};
+    records[0].id = records[2].id = 99;
+    uint8_t save[0x10DE]{};
+    save[0x10BC] = 5;
+    save[0x10C0] = 6;
+    placePartners({save, sizeof save}, records, host);
+    assert(records[1].id == 0x10000 && records[1].priority == 8 && records[1].position[1] == -15360);
+    assert(records[3].id == 0x20000 && records[3].priority == 9 && records[3].position[1] == 0);
+    assert((host.events == std::vector<uint32_t>{2,5,0,0, 4,1,5,0, 2,0,0,0, 6,1,0,0,
+                                                  2,6,0,0, 4,3,6,0, 2,0,0,0, 6,3,0,0}));
+    // Placement stops at the first row without a model, even with room left.
+    Cast cast;
+    cast.entries[0] = {7, 8, {}, {}, 25, 100, -100};
+    cast.entries[2] = {9, 10, {}, {}, 26};
+    host.events.clear();
+    cast.place(records, host);
+    assert(records[4].id == 25 && records[4].priority == 5 && records[4].position[0] == 100);
+    assert(records[4].position[2] == -100 && !records[5].id && host.events.size() == 16);
+    // A stream slot claimed for animation starts with every track ready.
+    ModelStream stream;
+    stream.models[0].id = 1;
+    stream.models[1].tracks[2].ready = 0;
+    cast.entries[0].animations = {0, 0, 40, 0};
+    cast.entries[0].clips = {0, 0, -1, 0};
+    host.events.clear();
+    assert(cast.animate(stream, records, host));
+    const auto& model = stream.models[1];
+    assert(model.id == 25 && model.tracks[2].ready == 1 && model.tracks[3].ready == 1);
+    assert(model.tracks[3].mode == 2 && model.tracks[3].length == 30);
+    assert((host.events == std::vector<uint32_t>{7, 4 | 3 << 8, 40, 0xFFFFFFFF}));
+    assert(!previewStage(save, sizeof save - 1, {}, 0));
+    // An absent team builds nothing. A leader needs its body item.
+    assert(!Cast::assemble({save, sizeof save}, {}, {}, {})->entries[0].model);
+    const unsigned leader = 2448 + 888;
+    save[leader + 48] = save[leader + 44] = 1;
+    assert(!Cast::assemble({save, sizeof save}, {}, {}, {}));
+}
 
 inline void testUltimate() {
     assert(route(spectrobes::shutdownStep) == Handler::close);
@@ -53,9 +120,46 @@ inline void testUltimate() {
     }
     Channel bad{0x02020204};
     assert(!bad.tick(audio));
+    testCast();
 }
 
 #ifdef REFERENCE_TEST
+// Runs the scene entry order: preview stage, equipment, then 02095BDC.
+// Outputs 5 words per record, 13 per cast row and 13 per stream slot.
+extern "C" bool ultimateCast(const uint8_t* overlay, unsigned overlaySize, const uint8_t* main,
+                             unsigned mainSize, const uint8_t* items, unsigned itemsSize,
+                             uint8_t* save, unsigned saveSize, unsigned sequence, int stage,
+                             uint32_t* events, unsigned* eventCount, uint32_t* out) {
+    const spectrobes::Bytes image{overlay, overlaySize};
+    if (stage >= 0 && !previewStage(save, saveSize, image, unsigned(stage))) return false;
+    CastHost host;
+    std::array<spectrobes::Bytes, 6> equipment{};
+    loadEquipment({save, saveSize}, {items, itemsSize}, equipment, host);
+    auto stream = ModelStream::open(image, sequence);
+    DisplayRecords records{};
+    if (!stream || !prepareModels(image, {main, mainSize}, {save, saveSize}, equipment,
+                                  sequence, records, *stream, host)) return false;
+    std::copy(host.events.begin(), host.events.end(), events);
+    *eventCount = unsigned(host.events.size());
+    for (auto& r : records)
+        for (uint32_t v : {r.id, r.priority, uint32_t(r.position[0]), uint32_t(r.position[1]),
+                           uint32_t(r.position[2])}) *out++ = v;
+    auto cast = Cast::assemble({save, saveSize}, {main, mainSize}, image, equipment);
+    for (auto& e : cast->entries) {
+        for (uint32_t v : {e.model, e.texture}) *out++ = v;
+        for (auto v : e.animations) *out++ = v;
+        for (auto v : e.clips) *out++ = uint32_t(v);
+        for (uint32_t v : {e.id, uint32_t(e.x), uint32_t(e.z)}) *out++ = v;
+    }
+    for (auto& m : stream->models) {
+        *out++ = m.id;
+        for (auto& t : m.tracks) *out++ = t.ready;
+        for (auto& t : m.tracks) *out++ = t.mode;
+        for (auto& t : m.tracks) *out++ = t.callback;
+    }
+    return true;
+}
+
 extern "C" unsigned unpackAnimation(const uint8_t* input, unsigned size, uint8_t* output, unsigned capacity) {
     auto bytes = spectrobes::unpackLz10({input, size});
     if (!bytes || bytes->size() > capacity) return 0;

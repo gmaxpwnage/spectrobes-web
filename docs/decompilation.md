@@ -241,7 +241,73 @@ To enable [field commands](../game/map/commands.hpp), set `Scene::scripts` to an
 
 The dispatcher at 020C12C4 indexes the phase table at 020D5AD0 using the low half of the command word. An immediate result can dispatch another phase or command in the same frame. Commands 15, 16, 21 and 43 can replace the script, setting the previous event bit in the save at +8. Command 33 marks the event complete, requests battle and stores event + 1 as the map ID. This explains the link from event 156 to the map 157 briefing. Commands 49, 50 and 54 read movement records from overlay 1. Command 51 changes shade while 17 and 18 write the top brightness shadow.
 
-Commands 0 and 1 share the table at 020D59BC. The first two frames close the previous window and prepare its replacement. On the third frame, 020C6010 selects the text resource from 020D2F24 and indexes the language table at 020D56D0. Each offset counts 16-bit codes. The borrowed view from `EventScripts::line` excludes the FFFF terminator and retains control codes. The US pack has 1,457 indexed lines across 392 files. Some files also contain unindexed strings. The host takes over at phase four for portraits and text drawing.
+Commands 0 and 1 share the table at 020D59BC. The first two frames close the previous window and prepare its replacement. On the third frame, 020C6010 selects the text resource from 020D2F24 and indexes the language table at 020D56D0. Each offset counts 16-bit codes. The borrowed view from `EventScripts::line` excludes the FFFF terminator and retains control codes. The US pack has 1,457 indexed lines across 392 files. Some files also contain unindexed strings.
+
+The remaining phases run natively. Window mode 3 and positioned windows skip phases 4, 6 and 16, which show the portrait and its name plate. In other modes the host draws them, and the name plate appears once per portrait per scene (context + 80). Phase 7 sizes the arrow from the *first* line of the event file, because 020C3928 measures from the file pointer rather than the current line. Phase 9 sets the typing voice: 0 in mode 3, otherwise the table at 020CEA9C indexed by portrait. Positioned windows keep the voice from their layout word.
+
+The typewriter at 020C5CF4 reads one code per call. A glyph advances x by the offset in files 0x7B4/0x7B6, draws, then advances by the width in files 0x7A5/0x7A7 plus one pixel. Page and index come from dividing by 400. Each glyph or control code adds two to the command counter, and x is clamped to 240. FFFE returns to the window margin, moves down 16 pixels and waits the text delay plus six frames, unless the next two codes are both 255. FFFF ends the line. Codes FFDx draw in place and FFFB draws FFD2. Any other control code ends the whole script, unless the player is skipping. Voices 1 and 2 play sounds 9 and 10 on every other glyph.
+
+Pressing A in a window with a frame types the rest of the line in the same frame. Skipping stops the voice once and plays sound 2. After the text is released the scene counts down 26 frames, waits for A, hides the arrow and closes the window. Window commands reset the text position. The two-word skip at 020C19CC resets the delay and skip flag, and so do script loads.
+
+`game/map/portraits.hpp` covers the two portrait slots. Each slot is a 60-byte record starting at context +0xE5C: id, expression, talking flag, a talk override, a flip flag and a 20.12 position. The image handle is stored at +0xE48 and the slot owns object palettes 8 + 4 × slot. Portraits 1–8 take their images and palettes from the tables at 020CEB2C and 020CEB50. Animations are indexed at 020D5788 by twice the expression, plus one while the character is talking.
+
+| Command | Sequence |
+| --- | --- |
+| 25 | A silhouette in palette 44 slides from x = 128 for 15 frames. The portrait enters at x = 64 (side 1, flipped) or 192 (side 2) with white palette 9, then fades in over 16 frames. |
+| 47 | The silhouette appears but stays put. The portrait enters at 10% scale, widens over 6 frames, then grows taller over 5, then fades in as command 25 does. |
+| 26 | Clears the name plate, fades the portrait to white over 16 frames, then frees its slot. |
+| 3 | Loads the portrait with its stored palette (or reuses its slot), sets the expression and side, then slides it from x = −64 to 64 (side 1, flipped) or from 320 to 192. |
+| 4 | Clears the name plate and the shake timer at +0xED4 + 16 × slot. The portrait slides off its own side and its slot is freed. Only a portrait at x = 64 leaves to the left. |
+| 2 | Sets the expression and restarts the animation without moving the portrait. |
+| 5 | Turns the portrait round. Its width falls through 90%, 80%, … 10% (step × 4096 / 10). At zero width it takes the new expression, restarts the animation and flips, then widens back over 10 frames. |
+| 11 | Sets the expression and starts a jitter shake (kind 1) for the frames in the argument's high half. A length byte of 0 means for ever and 255 stops the shake. The clock starts at a random value below 5 units. |
+| 6 | Clears the name plate and walks the portrait to x = 64 (side 1) or 192 (side 2), snapping once within one step. Other sides read an uninitialised register in 020C4D60. |
+| 48 | Fades to white as command 26 does and restores the stored palette. Then it scales height through 100/85/40/5% and width through 100/85/45/20/5% at 10% height, and frees the slot. Its restore step frees the fade buffer a second time. |
+| 35 | Sets the talk override at +0xE64 (1 talking, 2 quiet) and applies it to the talking flag. In a framed window it also restarts the animation. |
+
+The fades decompress the stored palette and mix each channel *c* with white using (*c* × *w* + 31 × (255 − *w*)) / 255. Fading in uses *w* = 17 × frame and fading out uses 255 − 17 × frame. Commands 25 and 47 skip a portrait that is already on screen. Commands 26 and 4 skip one that is absent. For an absent portrait, command 4 first clears the unrelated halfword at +0xEC4. Slides move 7 pixels per frame, from the speed that 020C6B4C stores at +0xE50. A side other than 1 or 2 never finishes command 3's slide. The slide reads 15 offsets from a 12-entry stack copy of 020CF27C. Its last three frames therefore position the silhouette from unrelated stack words, and the native version holds the final offset instead.
+
+When the window is neither mode 3 nor positioned, dialogue drives the speaker's portrait. Phase 3 sets the talking flag through 020C6FE4, which honours the override at +0xE64. Phases 4 and 16 restart the sprite's animation at its position and reset its scale, and phase 11 clears the flag. The name plate at phase 6 is keyed by portrait id.
+
+After every dispatch, 020C532C updates both slots. A shaking portrait counts down (0xFFFF never does) and, on half of the frames, advances a 20.12 clock by a random 0–4 units. Kind 0 wraps the clock at 6 units and kind 2 at 19. 020C7EE0 then writes the sprite position: the portrait's position divided by 4096 with truncation, plus an offset. Kinds 0 and 2 take the offset from the tables at 020CF39C and 020D1B5C. Kind 1 picks a new jitter from rand(3) − 2 horizontally and rand(3) vertically whenever its clock reaches one unit, then resets the clock. That jitter lives in globals at 020D8F14/18 shared by both slots. Freeing a slot leaves its shake fields behind. The replay runs the real updater and placement and compares both sprite positions every frame.
+
+Commands 24 and 36 share the 16 phases at 020D592C, a two-option prompt. The control word selects a line whose question is followed in the same text file by two option strings, each ended by FFFF. The typewriter reads straight through the file, never stopping at the line boundary. After the question, 020C3594 measures both options. It places the first at inset × 8 + 32 plus half the spare room of (width − 6) × 8 pixels, one row lower, and the second 20 pixels after the first ends. The arrow sits 8 pixels left of an option (+0xF30/+0xF34). The touch bounds at +0xDD2..+0xDDE are stored relative to the window. After 26 frames, phase 15 (020C3184) clears the window's frame flag and waits:
+
+- Left or right plays sound 1 and switches the option.
+- In positioned windows, touching the other option selects it and touching the current one confirms.
+- A confirms. Sound 2 plays, the window closes and 020C380C completes the current event before loading the next. The low half of the argument names the event for the first option and the high half the second.
+
+The argument's low byte also names the portrait whose talking flag is set, and its top byte the expression that command 2's handler applies at phases 4 and 8. Neither field is separate from the event numbers.
+
+Command 40 (020C25B4) takes one item, and the top nibble of its argument selects the store. Kind 0 decrements battle item *n* − 47 in the inventory at save+0x1554 if any are left. Kind 1 decrements counter *n* − 1 of the 72 at save+0x1504, and halts through 02041C90 if it is already zero. Kind 2 would remove entry *n* from a save list through 02012930, but no script uses it.
+
+Command 30 (020C26F4) is the matching gift. Battle items have no limit and counters stop at 128. Kind 3 sets bit *n* of the 64-bit set at save+0x154C. Kind 2 adds a fossil to the 99 four-byte records at save+0x12E8, the list that WakeUp chooses from. The extra argument's low two bits *v* give flag bit 0 = (*v* ≠ 0) and bits 2–3 = *v* − 1. 020127E8 builds a blank record and inserts at the first match found by 02012D80. That search assumes the list is packed. It strides forward (99 − 1) / 16 = 6 records at a time until it lands on a blank, then walks back to the end of the packed run, and a full list is left unchanged. Both the new record and the blank take their top four flag bits from uninitialised stack. With nonzero garbage, nothing would compare equal to the blank and no fossil could be added. The native version uses zeros, and the replay clears the ARM stack before each frame to match.
+
+Commands 22, 23, 27 and 29 jump through 020C380C when a condition holds. The item code helpers live in `game/map/inventory.hpp`.
+
+| Command | Jumps when |
+| --- | --- |
+| 22 | The item in the argument's high half is held: a nonzero inventory entry or counter, a fossil whose id equals the whole code, or a set word equal to the whole code. Because the store nibble is included, the last two never match. |
+| 23 | Same test, and the target event is not yet completed. |
+| 27 | One of five conditions at 020CDD88: bytes at save+0x58, +0x59 or +0x5C. Or every part in the current shop lists (02011EB0, three tiers raised by events 191 and 227) has bit id − 1 set at save+0x154C. Or battle items 62–66 are all held. |
+| 29 | Fewer fossil records are free than the high half asks for. |
+
+Commands 22 and 23 wait a frame either way. Commands 27 and 29 continue at once, in the new event if they jump.
+
+Command 34 clears its own step counter at +0xDF4 (020C1474), then runs one of the 15 tables at 020D58B0 by argument:
+
+| Variant | Steps |
+| --- | --- |
+| 1–10, 12, 14 | Fade out like command 32 (020C1D90, fades 1 and 2 over 30 frames, completing the event), set the field request, then wait. The requests are 8, 21, 7, 17, 22, 18, 23, 8, 19, 24, 25 and 28 in that order. Variants 2 and 5 also set the map id to the next event, variant 8 to 618 and variant 9 to 228. Variant 3 (the lab) repeats its request every frame. |
+| 0 | Restores the party's hit points from save+0x15FE, and those of the seven 64-byte records from save+0x1124, then raises the field byte at +0x48BB. |
+| 11 | Sets the command counter to 1 and waits for ever. |
+| 13 | Writes 55 to save+0x1578. |
+
+Command 46 fades out the same way, then reloads the field at one of 16 arrivals (020C2240). Each arrival has the map's location flags (020CE96C), a keypad direction (020CE9AC), and a position in tiles stored as doubles (020D1EDC). The ROM's double routines scale the position by 4096 and truncate it toward zero. An arrival at 0, 0, 0 keeps the player's position from the field (020A1444). Direction 255 keeps the player's heading. The other directions go through 020A13A4, the keypad table the player's final pose also uses, so 8 faces up and 6 right. The control half of the command word becomes the transfer delay at save+0x888. The high half of the operand sets the map id unless it is 0xFFFF. The command then requests field request 2 and waits.
+
+Only overlay 1 holds the field context, and every write to its request at +0x4896 stores a constant: 2, 3, 4, 6, 9, 20, 26 and 29 directly, and the values passed to 020C6CA8. Command 32 indexes the table at 020CB944 for requests 13 to 16. None of these is 11, so the encounter request is never made in the US release, although the map handles it like a battle.
+
+The replay starts every counter at 2, sets the bytes at save+0x58 with the progress bits, gives five fossils to runs with the progress bits clear and a full list to the others, and compares a hash of the counters, inventory, fossils and bit set each frame. It also presses right on the pad every seventh frame, so prompts end on both options (26 first and 41 second answers), and touch reads return nothing. Command 19's teardown at 020C1890 frees any portraits still on screen. It then restores the field music (or track 3 after events 184 and 229) and always sets channel 0 to volume 126.
 
 Load `DialogueFont` from the main pack and pass the line's codes to `measure`. The width tables in files 0x7A5 and 0x7A7 cover 400 and 280 glyphs. The routine at 020C6F4C adds one pixel to each glyph width and skips codes in the FFxx range. Its accumulated width spans all rows. The row counter at 020C6E20 starts at one and increments for FFFE. The comparison checks these values and the tile count at 020C6F00 for each indexed line.
 
@@ -249,7 +315,7 @@ Command 12 sets the text delay to half the low byte, rounded down. A value of 25
 
 Command 52 starts a timed camera shake when the high byte is zero. Values one and two start and stop it immediately. The camera stores its focus with the depth correction at 020C523C. Every fifth frame, 020C5020 draws two offsets and requests a five-frame pan. The stop operation restores the stored destination and disables the pan.
 
-Each event replay starts twice, with the progress bits clear and set. Of these 1,254 runs, 144 reached an ending or exit and 268 finished the test in a different event. These categories can overlap. The harness stops at the first unsupported command, where the scene calls `executeCommand` with the current script and word index. Window layout, audio requests and timing are checked separately from rendering and playback. Text presentation, portrait animation and additional event commands remain incomplete.
+Each event replay starts twice, with the progress bits clear and set. The replay presses A on every fifth frame. Of these 1,254 runs, 1,252 reached an ending or exit and 444 finished the test in a different event. The other two wait for ever in command 34's variant 11. No field command stops a replay any longer. These categories can overlap. Together they cover 330,375 frames, 3,613 completed dialogue lines, 650 portrait entrances and 646 exits, and 3,532 frames with a shaking portrait. A run that never ends, such as variant 11, is compared for the full 4,096 frames. The harness stops at the first unsupported command, where the scene calls `executeCommand` with the current script and word index. Each frame compares the typewriter position, delay, skip and end flags and voice counter, plus both portrait records and the silhouette position. A hash covers glyph, arrow, name plate, palette, sprite and scale calls; for palette uploads it includes the colours. The ARM side loads the font 0 tables at 0208A80C and 0208A84C. It also decompresses palette resources for the fades. Frames that read the silhouette's stack offsets are excluded. Glyph rendering, portrait animation and additional event commands remain external.
 
 The additional integrated room smoke test loads 180 entries and runs 60 symbol frames per entry with 550 placements. The comparison tests below check individual routines against the original instructions.
 
@@ -356,6 +422,22 @@ The model clock at 02098968 uses separate end and threshold pulse bits. Models 2
 
 The frame scheduler at 02096028 sorts 24 records by unsigned priority, preserving ties. It draws the first two before changing camera state. Timing uses VCOUNT and the number of VBlanks elapsed during submission. Equipment sequences budget three display frames and partner sequences budget two. Holding A in preview adds nine waits. The tests cover every scanline with zero through three elapsed VBlanks, including counter wraparound.
 
+[Model setup](../game/ultimate_cast.hpp) fills the 24 display records at context + 0x294C before the first timeline tick. Each 276-byte record holds an ID, a priority, a model object at +8 with its translation at +0x48, and a texture object at +0x104. Scene entry at 02095BDC runs these steps in order.
+
+| ARM9 | Recovered operation |
+| --- | --- |
+| 02095A2C | A preview stage writes a fixed leader and two Spectrobes into the combo side's lineup. All six equipment slots get item 1. It also writes the partner model and texture files to save + 0x10BC |
+| 020984D0 | The first leader among the three active slots supplies six equipment records to context + 0x6B60. An empty slot keeps its previous entry |
+| 02098770 | Read 16-byte rows from the table at 02099C38 until the ID is −1. A row names an archive model, which binds with embedded textures when it has any. With the high bit set, the row instead shares the model of the first record with that ID. The untextured and shared paths clear the texture object |
+| 020985F8 | Partner sequences put the two combo models in the first free records at priorities 8 and 9. The first sits 3.75 units lower |
+| 02098064 | Build up to six 52-byte cast rows at context + 0x6D0C, a body and an optional attachment per present member. IDs 25–27 and 28–30 are the pairs that the model clock links |
+| 02097E6C | Place the cast in free records at priority 5. Unpack the model and texture, then set X and Z |
+| 02097C38 | Bind each listed animation to the matching model stream slot and set it to loop. File channels 2 and 3 drive tracks 3 and 2 |
+
+The combo side selects team record (comboSide XOR 1). Bits 18–19 of an equipment record select a style. The style of the sixth slot selects the leader's body texture. The weapon variant at team + 818 picks one of the first four slots, whose style selects the weapon record. Each style table at 02077600, 020775F4, 0207760C and 02077618 has three entries, so style 3 reads the first entry of the next table. After the last table that value is not a pointer, so the native code refuses variant 3 with style 3. The weapon copies an animation only where the leader record lists one on that channel. The cartridge records agree on these channels. Spectrobes and enemies use the resident model tables at 020837F4 and 020836E8. Member byte 0x42 selects the texture and byte 0x43 selects the add-on pointer at +0x98. An unknown member kind or a weapon variant above 3 stops assembly. Rows written before that remain. [Species rows](../game/species.hpp) are now shared with the battle resources.
+
+The [setup comparison](../tests/cast_reference.py) runs 508 scene entries. These cover every sequence, all 25 preview stages and 400 random partner lineups with real equipment and species records. Forty further entries patch the leader's animation channels to exercise the weapon gate. Engine binding calls are intercepted and reduced to ordered events: unpack, load, bind, share, texture, item and animation, plus writes that clear a texture. The test compares those events and checks every record, cast row, changed save byte and claimed stream slot. Model, texture and animator allocation remain external.
+
 These comparisons check selected state fields and service calls. GPU output, video decompression, physical storage, asset binding, device initialization, sound and parts of sprite handling remain external. The browser player still uses the existing execution path.
 
 ## Verification
@@ -399,5 +481,5 @@ For a mismatch, check the first divergent frame in this order.
 1. Trace the callers that choose camera poses and clipping planes. Compare the reconstructed matrices with captures from gameplay.
 2. Trace the HUD and sprite updates at 020A0970 and 020A0188, the remaining tool-specific callbacks and the resource services in the awakening session. Investigate the consumer of settled particles before assigning a lifetime.
 3. Switch complete calls to native execution where no intermediate device event is observable. Preserve the resumable path for mid-call snapshots. Verify slot restoration, audio and rapid circles before packaging.
-4. Continue the dialogue table at 020D59BC. In the current replay, all 704 text selections use mode 3 or a positioned window. The individual phase 4 and 6 handlers skip portrait work in those cases, and phase 9 advances immediately. Trace the intervening display calls and text playback at 020C5CF4. Other window modes still need portrait handling. Trace large actor behavior and event argument changes. Identify the producer of field request 11.
-5. Trace Ultimate model registration at 02098770, the partner setup routines from 020985F8 and the camera update at 02096728. Extend the field replays to additional enemy and stage callbacks, including linked input and the scene following a victory.
+4. Trace large actor behavior and event argument changes.
+5. Trace the Ultimate camera update at 02096728 and the remaining scene entry calls 02095E48, 02095DF4, 02096D78 and 02096B70. The model setup trace stops at engine bindings, so feed recorded bindings into the playback comparison. Extend the field replays to additional enemy and stage callbacks, including linked input and the scene following a victory.

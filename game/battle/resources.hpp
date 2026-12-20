@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../resources.hpp"
+#include "../species.hpp"
 #include "scene.hpp"
 #include "script.hpp"
 
@@ -13,19 +14,8 @@ struct BattleResources {
 
     Pack archive() const { return {main.slice(0x69584, 3156 * 4), pack}; }
 
-    // 02022DE8 and 02022C2C. Species numbers are grouped by hundreds,
-    // while each family uses a dense row in the model pointer table.
     static std::optional<unsigned> row(unsigned kind, unsigned species) {
-        if (!species) return {};
-        if (kind == 2) {
-            const unsigned base = species < 101 ? 1 : species < 201 ? 79 : species < 301 ? 157 : 232;
-            if (species - base < 69) return species - base;
-        }
-        if (kind == 3) {
-            const unsigned index = species < 101 ? species-1 : 45 + species%100 + 3*(species/100-1);
-            if (index < 67) return index;
-        }
-        return {};
+        return speciesRow(kind, species);
     }
 
     uint32_t definition(unsigned kind, unsigned species) const {

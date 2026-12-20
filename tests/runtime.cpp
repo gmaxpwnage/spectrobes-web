@@ -17,6 +17,7 @@
 #include "briefing_probe.hpp"
 #include "command_map_probe.hpp"
 #include "message_probe.hpp"
+#include "dialogue_probe.hpp"
 #include "object_probe.hpp"
 #include "model_probe.hpp"
 #include "title_replay.hpp"
@@ -269,6 +270,10 @@ int main() {
     player_test::testPlayer();
     symbol_test::testSymbol();
     message_test::testWipe();
+    dialogue_test::testTypewriter();
+    dialogue_test::testPortraits();
+    dialogue_test::testFossils();
+    dialogue_test::testWarp();
     object_test::testObjects();
     unit_test::testUnit();
     script_test::testScript();

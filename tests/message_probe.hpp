@@ -29,12 +29,35 @@ struct Host {
     void play(int,unsigned) {}
     void volume(int,int) {}
     template<class Layout> void layout(const Layout&) {}
+    // Dialogue display and input. Tests that type text override these.
+    void clearName() {}
+    void showName(unsigned, unsigned) {}
+    void animatePortrait(unsigned, unsigned, unsigned, bool, int, int) {}
+    void placeArrow(int, int, bool) {}
+    void showArrow(bool) {}
+    void drawGlyph(unsigned, int, int) {}
+    void flushText() {}
+    bool confirm() { return false; }
+    bool autoplay() { return false; }
+    bool toggle() { return false; }
+    bool touch(int&, int&) { return false; }
+    // Portraits.
+    void loadPalette(unsigned, unsigned) {}
+    void showSilhouette(unsigned, bool) {}
+    void hideSilhouette() {}
+    void loadPortraitImage(unsigned, unsigned) {}
+    void releasePortraitImage(unsigned) {}
+    void createPortraitSprite(unsigned, unsigned, unsigned, int, int) {}
+    void releasePortraitSprite(unsigned) {}
+    void scalePortrait(unsigned, bool, int, int) {}
+    void placePortrait(unsigned, int, int) {}
+    template <class Palette> void copyPalette(unsigned, const Palette&) {}
     template<class Commands, class Result>
     bool executeCommand(Message& m, Commands&, Result) { return execute(m); }
     void graphics() { mark(8); }
     void portraits() { mark(9); }
     void windows() { mark(10); }
-    int random(int n) { assert(n == 256 || n == 255); return 17; }
+    int random(int n) { assert(n > 0); return 17; }
     void draw(const Wipe&, bool opening) { mark(opening ? 11 : 12); }
     const uint8_t* patterns() { return times; }
     bool execute(Message& m) { mark(13); ++m.step; return true; }

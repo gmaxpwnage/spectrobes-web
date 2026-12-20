@@ -361,6 +361,20 @@ struct ModelStream {
         return empty;
     }
 
+    // 020977E8 without the implicit ID write. 02097C38 marks every track
+    // of a newly claimed slot ready before binding any of them.
+    Model* claim(uint32_t id) {
+        Model* empty = nullptr;
+        for (auto& m : models) {
+            if (m.id == id) return &m;
+            if (!empty && !m.id) empty = &m;
+        }
+        if (!empty) return nullptr;
+        empty->id = id;
+        for (auto& track : empty->tracks) track.ready = 1;
+        return empty;
+    }
+
     // 020978EC queues the entire first group at priority 10. A busy
     // worker leaves the cursor on the next item for the caller to retry.
     template<class Host>

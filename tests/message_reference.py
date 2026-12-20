@@ -4,9 +4,33 @@ from itertools import product
 from random import Random
 from struct import pack, unpack_from
 from unicorn import UC_HOOK_CODE
-from unicorn.arm_const import UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R2, UC_ARM_REG_R3
+from unicorn.arm_const import (UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R2,
+                               UC_ARM_REG_R3, UC_ARM_REG_SP)
 from scene_reference import CTX, SAVE, FIELD, hooks, read
 
+
+
+def unlz10(data):
+    """BIOS LZ77UnComp, for resources the replay loads into memory."""
+    assert data[0] == 0x10
+    length = int.from_bytes(data[1:4],'little')
+    out = bytearray()
+    pos = 4
+    while len(out) < length:
+        flags = data[pos]
+        pos += 1
+        for bit in range(7,-1,-1):
+            if len(out) >= length:
+                break
+            if flags >> bit & 1:
+                pair = data[pos] << 8 | data[pos+1]
+                pos += 2
+                for _ in range((pair >> 12) + 3):
+                    out.append(out[-(pair & 0xfff) - 1])
+            else:
+                out.append(data[pos])
+                pos += 1
+    return bytes(out[:length])
 
 def compare_wipe(arm, call, native):
     patterns = bytes(arm.mem_read(0x020D1BF4, 192))
@@ -85,7 +109,7 @@ def compare_event_scripts(arm, call, native, rom):
             scripts.append(script)
         assert not load(627) and not load(0,b'')
         compare_lines(arm,call,native,overlay,offsets,localized,rom)
-        replay_events(arm,call,native,overlay,offsets,localized,scripts)
+        replay_events(arm,call,native,overlay,offsets,localized,scripts,rom)
     finally:
         for handle in handles:
             arm.hook_del(handle)
@@ -148,19 +172,135 @@ def compare_lines(arm,call,native,overlay,offsets,localized,rom):
     print(f"Matched {lines} indexed dialogue lines and font metrics in {banks} event files")
 
 
-def replay_events(arm,call,native,overlay,offsets,localized,scripts):
-    supported = {7,8,9,10,12,13,14,15,16,17,18,19,20,21,32,33,37,38,39,41,42,43,44,45,49,50,51,52,53,54}
+def replay_events(arm,call,native,overlay,offsets,localized,scripts,rom):
+    # Every command except 28 and 31, which no script uses.
+    supported = set(range(56)) - {28,31}
+    main = bytes(rom.loadArm9().sections[0].data)
+    pack_data = bytes(rom.getFileByName('PackData/_out.pck'))
+    pack_index = main[0x69584:0x6EEF4]
+    fonts = bytes(arm.mem_read(0x0208A80C,0x80))
+    # Install the two pages of font 0: widths at 0208A80C, offsets at 0208A84C.
+    for table,files in ((0x0208A80C,(0x7A5,0x7A7)),(0x0208A84C,(0x7B4,0x7B6))):
+        for page,resource in enumerate(files):
+            first,last = unpack_from('<II',pack_index,4*resource)
+            address = CTX+0x10000+(table-0x0208A80C)*16+page*512
+            assert last-first <= 512
+            arm.mem_write(address,pack_data[first:last])
+            arm.mem_write(table+4*page,pack('<I',address))
     def dispatch(uc,pc,size,data):
         nonlocal external
         opcode = uc.reg_read(UC_ARM_REG_R0)
-        if opcode in (0,1) and read(arm,CTX+0xDF0) < 4:
-            return
         if opcode not in supported:
             external = True
             uc.reg_write(UC_ARM_REG_R0,1)
             uc.reg_write(UC_ARM_REG_PC,0x020C1378)
+    def mark(kind,a=0,b=0,c=0):
+        nonlocal text
+        text = (((text*31 + kind)*31 + a)*31 + b) & 0xffffffff
+        text = (text*31 + c) & 0xffffffff
+    def stack(index):
+        return read(arm,arm.reg_read(UC_ARM_REG_SP)+4*index)
+    def signed(value):
+        return value - (1 << 32) if value & 0x80000000 else value
+    def portrait_service(fn,a,b,r2,r3):
+        # Portrait resources get handles that identify their slot.
+        if fn == 0x1DFE0:
+            destination = read(arm,0x02089CF0+0x1C)
+            if destination != 0x05000200:
+                mark(6,r3,(destination-0x05000200)//32)
+            return
+        if fn == 0x1DB2C:
+            if 0x020C5970 <= arm.reg_read(UC_ARM_REG_LR) < 0x020C5BAC:
+                # 020C5970 loads into the first vacant slot.
+                slot = [read(arm,CTX+0xE60+60*n,'B') for n in range(2)].index(255)
+                mark(9,slot,r3)
+                return 0x02380000 + r3*0x100
+            return
+        if fn == 0x1FBD0:
+            # Script loads keep the outer allocator. Portrait fades get their own buffer.
+            if 0x020C4000 <= arm.reg_read(UC_ARM_REG_LR) < 0x020C4C20:
+                return CTX+0x20000
+            if 0x020127E8 <= arm.reg_read(UC_ARM_REG_LR) < 0x02012930:
+                return CTX+0x20100  # blank record for the fossil search
+            return CTX+0x8000
+        if fn == 0x1FB50:
+            for slot in range(2):
+                if b and read(arm,CTX+0xE48+4*slot) == b:
+                    mark(10,slot)
+            return
+        if fn == 0x1DC7C:
+            first,last = unpack_from('<II',pack_index,4*r3)
+            arm.mem_write(stack(0),unlz10(pack_data[first:last]))
+            return
+        if fn in (0x1ADD0,0x1AE4C):
+            assert (r2,r3,stack(0)) == (0xffffff9c,0xffffff9c,192)
+            mark(7,stack(1),int(fn == 0x1ADD0))
+            sprite = 0x023A0000 if fn == 0x1ADD0 else a
+            arm.mem_write(sprite+0x14,pack('<ii',-100 << 16,-100 << 16))
+            return sprite
+        if fn == 0x1B0F8:
+            return mark(8)
+        if fn == 0x1B880:
+            row,x,y = stack(1),signed(r3),signed(stack(0))
+            slot = (row-8)//4
+            assert r2 == read(arm,CTX+0xE48+4*slot)
+            portrait = read(arm,CTX+0xE60+60*slot,'B')
+            expression = read(arm,CTX+0xE61+60*slot,'B')
+            assert stack(3) == read(arm,read(arm,0x020D5788+4*portrait)+8*expression)
+            mark(11,slot,x & 0xffffffff,y & 0xffffffff)
+            return 0x02390000 + slot*0x100
+        if fn == 0x1B8F4:
+            slot = (a-0x02390000)//0x100
+            assert r2 == read(arm,CTX+0xE48+4*slot) and stack(1) == 8+4*slot
+            record = CTX+0xE5C+60*slot
+            portrait,expression,talking = unpack_from('<3B',arm.mem_read(record+4,3))
+            animation = read(arm,read(arm,0x020D5788+4*portrait)+4*(2*expression+(talking != 0)))
+            assert stack(3) == animation
+            mark(17,slot,r3,stack(0))
+            return mark(17,int(talking != 0))
+        if fn == 0x1B728:
+            mark(12,(a-0x02390000)//0x100,b,r2)
+            return mark(12,r3)
+        if fn == 0x1BB94:
+            return mark(15,(a-0x02390000)//0x100)
+        if fn == 0x6424:
+            if b >= 0x05000300:  # (channel, destination, source, size)
+                assert (a,r3) == (7,128)
+                h = 0
+                for color in unpack_from('<64H',arm.mem_read(r2,128)):
+                    h = (h*31 + color) & 0xffffffff
+                mark(14,(b-0x05000200)//32,h)
+            return
+        if fn == 0x41C90:
+            raise AssertionError('portrait panic')
+    portrait_fns = (0x1DFE0,0x1DB2C,0x1FBD0,0x1FB50,0x1DC7C,0x1ADD0,0x1AE4C,0x1B0F8,0x1B880,
+                    0x1B8F4,0x1B728,0x1BB94,0x6424,0x41C90)
     def service(fn,a,b):
         nonlocal audio
+        r2,r3 = arm.reg_read(UC_ARM_REG_R2),arm.reg_read(UC_ARM_REG_R3)
+        if fn in portrait_fns:
+            return portrait_service(fn,a,b,r2,r3)
+        if fn == 0x203E4:
+            return mark(1,b,r2,r3)
+        if fn == 0x201A4:
+            return mark(2)
+        if fn == 0xC75E4:
+            return mark(3,b,r2,r3)
+        if fn == 0xC750C:
+            return mark(4,b)
+        if fn == 0xC6CC0:
+            if b == 0:
+                return mark(5)
+            # 020C4C6C draws the name of the portrait whose record is in r1.
+            assert r3 == 1 and r2 == 0x023B0000
+            return mark(16,(b-CTX-0xE5C)//60)
+        if fn in (0xC6410,0xC6490):
+            assert b in (0,1) or r2 == 0x023B0000
+            return
+        if fn == 0xC6E64:
+            return 0x023B0000
+        if fn == 0x1101C:  # no touch
+            return 0
         if fn == 0x7A88:
             return 17
         if fn == 0x274F8:
@@ -171,40 +311,77 @@ def replay_events(arm,call,native,overlay,offsets,localized,scripts):
             a,b = arm.reg_read(UC_ARM_REG_R2),0
         elif fn == 0x27510:
             a,b = b,arm.reg_read(UC_ARM_REG_R2)
+        elif fn == 0x2751C:
+            a,b = b,0
         elif fn == 0x27584:
             b = 0
         audio = (audio*31 + audio_ids[fn]*65537 + a*257 + b) & 0xffffffff
-    audio_ids = {0x2752C:1,0x27510:2,0x27544:3,0x27584:4,0x275C8:5,0x27630:6}
-    handles = hooks(arm,(*audio_ids,0x274F8,0xC532C,0x7A88,0xC701C,0xC69A0,0xC7E10,
-                          0x1BA10,0x1AF48,0xC787C,0xC85A8,0xC6A50,0xC6FE4,
-                          0x1DB2C,0x40290,0x420C4,0x3B650,0x1DFE0,0xC8520,0xC6A74),service)
+    audio_ids = {0x2752C:1,0x27510:2,0x2751C:2,0x27544:3,0x27584:4,0x275C8:5,0x27630:6}
+    handles = hooks(arm,(*audio_ids,0x274F8,0x7A88,0xC701C,0xC69A0,0xC7E10,
+                          0x1BA10,0x1AF48,0xC787C,0xC85A8,0xC6A50,
+                          0x40290,0x420C4,0x3B650,0xC8520,0xC6A74,
+                          0x203E4,0x201A4,0xC75E4,0xC750C,0xC6CC0,0xC6410,0xC6490,0xC6E64,0x1101C,
+                          *portrait_fns),service)
     handles.append(arm.hook_add(UC_HOOK_CODE,dispatch,begin=0x020C1368,end=0x020C1368))
     arm.ctl_remove_cache(0x020C12C4,0x020C13D4)
     arm.mem_write(0x020D8DF4,pack('<I',FIELD))
-    out = (c.c_uint32*(1024*52))()
-    total = finished = jumps = lines = 0
-    dialogue_states = set()
+    width = 89
+    out = (c.c_uint32*(4096*width))()
+    total = finished = jumps = lines = drawn = entered = left = 0
+    answers = [0,0]
+    shaken = 0
     try:
         for event,script in enumerate(scripts):
             for flags in (0,0xffffffff):
                 count = native.replayFieldEvent(overlay,len(overlay),offsets,len(offsets),
-                                                localized,len(localized),event,flags,out)
+                                                localized,len(localized),pack_index,len(pack_index),
+                                                pack_data,len(pack_data),event,flags,out)
                 assert count > 0, (event,flags,count)
                 arm.mem_write(CTX,bytes(0x1000))
                 arm.mem_write(CTX+0xDE8,pack('<I',CTX+0x8000))
                 arm.mem_write(CTX+0xF44,pack('<H',event))
                 arm.mem_write(CTX+0x8000,script)
                 arm.mem_write(CTX+0xF18,pack('<I',2))
+                for slot in range(2):  # 020C5C98 marks both portrait slots vacant
+                    arm.mem_write(CTX+0xE60+60*slot,b'\xff\xff')
+                arm.mem_write(CTX+0xE50,pack('<I',0x7000))  # 020C6B4C slide speed
+                arm.mem_write(0x020D8F14,bytes(8))  # portrait jitter
                 arm.mem_write(SAVE,bytes(0x900))
                 arm.mem_write(SAVE+8,pack('<I',flags)*20)
+                arm.mem_write(SAVE+0x58,bytes([int(flags != 0)])*8)
+                arm.mem_write(SAVE+0x1504,bytes([2])*(80+35))
+                arm.mem_write(SAVE+0x12E8,b''.join(
+                    pack('<HBB',i+1,i,i & 1) if i < (99 if flags else 5) else bytes(4)
+                    for i in range(99)))
+                arm.mem_write(SAVE+0x154C,bytes(8))
+                for record in range(7):
+                    arm.mem_write(SAVE+0x1126+64*record,pack('<HH',1,9))
+                arm.mem_write(SAVE+0x1578,bytes(1))
+                arm.mem_write(SAVE+0x15FC,pack('<HH',3,7))
+                arm.mem_write(FIELD+0x48BB,bytes(1))
+                arm.mem_write(SAVE+120,pack('<H',5))
+                arm.mem_write(SAVE+132,pack('<3i',11,12,13))
+                arm.mem_write(SAVE+0x87C,pack('<H',14))
+                arm.mem_write(SAVE+0x888,pack('<H',15))
                 arm.mem_write(FIELD+0x37A4,bytes(128))
                 arm.mem_write(FIELD+0x4838,bytes(100))
+                arm.mem_write(FIELD+0x37E4,pack('<3i',0x12345,-0x2345,0x3456))  # player
+                arm.mem_write(FIELD+0x4898,pack('<H',0x4567))
                 arm.mem_write(0x020847C8,bytes(4))
                 arm.mem_write(0x020847F8,bytes(4))
                 alpha = 0
+                text = previous_text = 0
+                bound = False
+                shown = [255,255]
+                waiting = None
                 for i in range(count):
                     external = False
                     audio = 0
+                    # A every fifth frame and right on the pad every seventh.
+                    arm.mem_write(0x02084542,pack('<H',int(i % 5 == 2) | 16*int(i % 7 == 3)))
+                    # Fossil records take four flag bits from uninitialised stack.
+                    # Clear it to match the native version's zeros.
+                    arm.mem_write(0x023FE000,bytes(0x1000))
                     live = call(0x020C12C4,CTX)
                     expected = [read(arm,CTX+0xF44,'H')]
                     expected.extend(unpack_from('<II4xII',arm.mem_read(CTX+0xDEC,20)))
@@ -220,40 +397,80 @@ def replay_events(arm,call,native,overlay,offsets,localized,scripts):
                     expected.extend([read(arm,0x020847C8),read(arm,0x020847F8)])
                     expected.append(read(arm,CTX+0xF18))
                     expected.append(read(arm,CTX+0xEF8,'H')+1 if read(arm,CTX+0xEF4) else 0)
-                    actual = out[52*i:52*(i+1)]
+                    cursor = expected[-1]
+                    expected.extend(unpack_from('<2I',arm.mem_read(CTX+0xF04,8)))
+                    expected.extend([read(arm,CTX+0xF1C),read(arm,CTX+0xF20),read(arm,CTX+0xE04),
+                                     read(arm,CTX+0xE0C),text])
+                    for slot in range(2):
+                        record = CTX+60*slot
+                        expected.extend([read(arm,record+0xE60,'B'),read(arm,record+0xE61,'B'),
+                                         read(arm,record+0xE68),read(arm,record+0xE70),
+                                         read(arm,record+0xE74),
+                                         int(read(arm,CTX+0xE48+4*slot) != 0),
+                                         int(read(arm,record+0xE5C) != 0),
+                                         read(arm,CTX+0xED4+16*slot,'H')])
+                        sprite = read(arm,record+0xE5C)
+                        position = unpack_from('<ii',arm.mem_read(sprite+0x34,8)) if sprite else (0,0)
+                        expected.extend((v >> 16) & 0xffffffff for v in position)
+                    expected.extend(unpack_from('<2I',arm.mem_read(CTX+0xF30,8)))
+                    expected.extend(read(arm,CTX+0xDD2+4*n,'H') for n in range(4))
+                    stock = 0
+                    for count in arm.mem_read(SAVE+0x1504,72) + arm.mem_read(SAVE+0x1554,35):
+                        stock = (stock*31 + count) & 0xffffffff
+                    for fossil in range(99):
+                        for value in unpack_from('<HBB',arm.mem_read(SAVE+0x12E8+4*fossil,4)):
+                            stock = (stock*31 + value) & 0xffffffff
+                    for bits in unpack_from('<2I',arm.mem_read(SAVE+0x154C,8)):
+                        stock = (stock*31 + bits) & 0xffffffff
+                    for record in range(7):
+                        for value in unpack_from('<HH',arm.mem_read(SAVE+0x1126+64*record,4)):
+                            stock = (stock*31 + value) & 0xffffffff
+                    for value in (*unpack_from('<HH',arm.mem_read(SAVE+0x15FC,4)),
+                                  read(arm,SAVE+0x1578,'B'),read(arm,FIELD+0x48BB,'B'),
+                                  read(arm,SAVE+120,'H'),*unpack_from('<3I',arm.mem_read(SAVE+132,12)),
+                                  read(arm,SAVE+0x87C,'H'),read(arm,SAVE+0x888,'H')):
+                        stock = (stock*31 + value) & 0xffffffff
+                    expected.append(stock)
+                    flash = read(arm,CTX+0xDE4)
+                    if flash:
+                        x,y = unpack_from('<ii',arm.mem_read(flash+0x14,8))
+                        expected.extend([1,(x >> 16) & 0xffffffff,(y >> 16) & 0xffffffff])
+                    else:
+                        expected.extend([0,0,0])
+                    if flash and read(arm,CTX+0xDF8) > 12:
+                        # The slide reads its last three offsets from the stack.
+                        expected[-2:] = out[width*i+width-2:width*(i+1)]
+                    actual = out[width*i:width*(i+1)]
                     assert actual == expected, (event,flags,i,[(j,a,b) for j,(a,b) in
                                                 enumerate(zip(actual,expected)) if a!=b])
                     if expected[10] == 1:
                         alpha += (alpha < expected[11]) - (alpha > expected[11])
                         arm.mem_write(FIELD+0x4894,pack('<H',alpha))
                     total += 1
+                    drawn += int(text != previous_text)
+                    previous_text = text
+                    lines += int(bound and not cursor)
+                    bound = bool(cursor)
+                    ids = [read(arm,CTX+0xE60+60*slot,'B') for slot in range(2)]
+                    entered += sum(a == 255 != b for a,b in zip(shown,ids))
+                    left += sum(a != 255 == b for a,b in zip(shown,ids))
+                    shown = ids
+                    shaken += any(read(arm,CTX+0xED4+16*n,'H') and ids[n] != 255 for n in range(2))
+                    # A prompt waits in phase 15 and answers by loading another event.
+                    if waiting is not None and expected[0] != waiting[0]:
+                        answers[waiting[1]] += 1
+                    waiting = (expected[0],expected[3]) if expected[2] == 15 else None
                 finished += int(not live or expected[5] != 0)
-                lines += int(bool(expected[-1]))
-                if expected[-1] and external and expected[2] == 4:
-                    dialogue_states.add(bytes(arm.mem_read(CTX,0x1000)))
                 jumps += int(expected[0] != event)
     finally:
         for handle in handles:
             arm.hook_del(handle)
         arm.ctl_remove_cache(0x020C12C4,0x020C13D4)
+        arm.mem_write(0x0208A80C,fonts)
     print(f"Matched {total} field script frames, {finished} endings or exits, {jumps} redirected runs")
-    print(f"Matched {lines} dialogue line selections")
-    check_portrait_skips(arm,call,dialogue_states)
-
-
-def check_portrait_skips(arm,call,states):
-    # Probe the handlers individually. Intervening drawing phases still
-    # belong to the host, so this does not advance the replay's frame count.
-    assert states
-    handlers = [(4,0x020C55A8),(6,0x020C4C6C),(9,0x020C288C)]
-    for state in states:
-        arm.mem_write(CTX,state)
-        assert read(arm,CTX+0xDB0) == 3 or read(arm,CTX+0xDB4) == 1
-        for phase,handler in handlers:
-            arm.mem_write(CTX+0xDF0,pack('<I',phase))
-            assert call(handler,CTX) == 0xffffffff
-            assert read(arm,CTX+0xDF0) == phase+1
-    print(f"Checked immediate portrait transitions in {len(states)} dialogue states")
+    print(f"Matched {lines} completed dialogue lines and {drawn} frames of typed text")
+    print(f"Matched {entered} portrait entrances, {left} exits and {shaken} frames of shaking")
+    print(f"Matched {answers[0]} first and {answers[1]} second answers to prompts")
 
 
 def compare_field_commands(arm,call,native):

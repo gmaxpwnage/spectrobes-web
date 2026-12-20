@@ -47,6 +47,42 @@ struct EventHost : message_test::Host {
     void stop(int channel) { markAudio(4, channel, 0); }
     void play(int channel, unsigned id) { markAudio(5, channel, id); }
     void volume(int channel, int amount) { markAudio(6, channel, amount); }
+    // The replay presses A on every fifth frame and hashes text output.
+    unsigned frame = 0, text = 0;
+    void markText(unsigned id, int a = 0, int b = 0, int c = 0) {
+        text = ((text * 31 + id) * 31 + unsigned(a)) * 31 + unsigned(b);
+        text = text * 31 + unsigned(c);
+    }
+    bool confirm() { return frame % 5 == 2; }
+    bool toggle() { return frame % 7 == 3; }  // right on the pad
+    void drawGlyph(unsigned code, int x, int y) { markText(1, int(code), x, y); }
+    void flushText() { markText(2); }
+    void placeArrow(int x, int y, bool fast) { markText(3, x, y, fast); }
+    void showArrow(bool on) { markText(4, on); }
+    void clearName() { markText(5); }
+    void loadPalette(unsigned resource, unsigned row) { markText(6, int(resource), int(row)); }
+    void showSilhouette(unsigned row, bool create) { markText(7, int(row), create); }
+    void hideSilhouette() { markText(8); }
+    void loadPortraitImage(unsigned slot, unsigned resource) { markText(9, int(slot), int(resource)); }
+    void releasePortraitImage(unsigned slot) { markText(10, int(slot)); }
+    void createPortraitSprite(unsigned slot, unsigned, unsigned, int x, int y) {
+        markText(11, int(slot), x, y);
+    }
+    void releasePortraitSprite(unsigned slot) { markText(15, int(slot)); }
+    void scalePortrait(unsigned slot, bool flipped, int x, int y) {
+        markText(12, int(slot), flipped, x);
+        markText(12, y);
+    }
+    void showName(unsigned slot, unsigned) { markText(16, int(slot)); }
+    void animatePortrait(unsigned slot, unsigned, unsigned, bool talking, int x, int y) {
+        markText(17, int(slot), x, y);
+        markText(17, talking);
+    }
+    void copyPalette(unsigned row, const PortraitPalette& palette) {
+        unsigned hash = 0;
+        for (auto color : palette) hash = hash * 31 + color;
+        markText(14, int(row), int(hash));
+    }
     bool executeCommand(Message&, FieldCommands&, FieldCommands::Result result) {
         external = true;
         invalid = result == FieldCommands::Result::invalid;
@@ -56,12 +92,31 @@ struct EventHost : message_test::Host {
 
 extern "C" int replayFieldEvent(const uint8_t* overlay, unsigned size, const uint8_t* offsets,
                                 unsigned indexSize, const uint8_t* pack, unsigned packSize,
+                                const uint8_t* mainIndex, unsigned mainIndexSize,
+                                const uint8_t* mainPack, unsigned mainPackSize,
                                 unsigned event, unsigned flags, unsigned* output) {
     Scene scene;
     Save save;
     EventHost host;
     save.progress.fill(flags);
+    save.itemCounts.fill(2);
+    save.milestones.fill(flags ? 1 : 0);
+    save.maxHp = 7;
+    save.party.hp = 3;
+    save.vitals.fill({1, 9});
+    save.location.flags = 5;
+    save.location.position = {11, 12, 13};
+    save.location.heading = 14;
+    save.transferDelay = 15;
+    scene.field.position = {0x12345, -0x2345, 0x3456};
+    scene.field.heading = 0x4567;
+    save.party.inventory.fill(2);
+    // Runs with the progress bits set start with a full fossil list.
+    for (unsigned i = 0; i < (flags ? 99u : 5u); ++i)
+        save.fossils[i] = {uint16_t(i + 1), uint8_t(i), uint8_t(i & 1)};
     scene.scripts = EventScripts{{overlay, size}, {{offsets, indexSize}, {pack, packSize}}};
+    scene.font = DialogueFont::load({{mainIndex, mainIndexSize}, {mainPack, mainPackSize}});
+    scene.pack = {{mainIndex, mainIndexSize}, {mainPack, mainPackSize}};
     scene.message.event = event;
     scene.message.step = 8;
     scene.updateMessage(save, host);
@@ -69,8 +124,9 @@ extern "C" int replayFieldEvent(const uint8_t* overlay, unsigned size, const uin
     scene.message.step = 15;
     scene.tasks.top = scene.tasks.bottom = 0;
     scene.updateMessage(save, host);
-    for (int i = 1; i <= 1024; ++i) {
+    for (int i = 1; i <= 4096; ++i) {
         host.audio = 0;
+        host.frame = unsigned(i - 1);
         scene.updateMessage(save, host);
         const auto& vm = *scene.commands;
         unsigned values[] = {vm.event,     vm.word,      vm.phase,
@@ -100,7 +156,39 @@ extern "C" int replayFieldEvent(const uint8_t* overlay, unsigned size, const uin
                              unsigned(scene.tasks.bottom),
                              vm.textDelay};
         output = std::copy_n(layout, std::size(layout), output);
-        *output++ = vm.dialogue ? vm.dialogue->start + 1 : 0;
+        *output++ = vm.dialogue ? vm.text.cursor + 1 : 0;
+        const auto& t = vm.text;
+        unsigned typing[] = {unsigned(t.x), unsigned(t.y), unsigned(t.delay), t.fast, t.ended,
+                             unsigned(t.blip), host.text};
+        output = std::copy_n(typing, std::size(typing), output);
+        for (const auto& p : vm.portraits.slots) {
+            unsigned portrait[] = {p.id, p.expression, p.flipped, unsigned(p.x), unsigned(p.y),
+                                   p.image, p.sprite, p.shaking, p.sprite ? unsigned(p.screenX) : 0,
+                                   p.sprite ? unsigned(p.screenY) : 0};
+            output = std::copy_n(portrait, std::size(portrait), output);
+        }
+        const auto& c = vm.choice;
+        unsigned prompt[] = {unsigned(c.arrow[0]), unsigned(c.arrow[1]), unsigned(c.left[0]) & 0xFFFF,
+                             unsigned(c.right[0]) & 0xFFFF, unsigned(c.left[1]) & 0xFFFF,
+                             unsigned(c.right[1]) & 0xFFFF};
+        output = std::copy_n(prompt, std::size(prompt), output);
+        unsigned stock = 0;
+        for (auto count : save.itemCounts) stock = stock * 31 + count;
+        for (auto count : save.party.inventory) stock = stock * 31 + count;
+        for (auto f : save.fossils) stock = ((stock * 31 + f.id) * 31 + f.value) * 31 + f.flags;
+        for (auto bits : save.unlocked) stock = stock * 31 + bits;
+        for (auto v : save.vitals) stock = (stock * 31 + v.hp) * 31 + v.maxHp;
+        stock = ((stock * 31 + save.party.hp) * 31 + save.maxHp) * 31 + save.mark1578;
+        stock = stock * 31 + scene.field.statusChanged;
+        const auto& l = save.location;
+        for (unsigned v : {unsigned(l.flags), unsigned(l.position.x), unsigned(l.position.y),
+                           unsigned(l.position.z), unsigned(l.heading), unsigned(save.transferDelay)})
+            stock = stock * 31 + v;
+        *output++ = stock;
+        const auto& f = vm.portraits;
+        *output++ = f.flash;
+        *output++ = f.flash ? unsigned(f.flashX) : 0;
+        *output++ = f.flash ? unsigned(f.flashY) : 0;
         scene.message.advanceShade();
         if (host.invalid) return -2;
         if (vm.finished) {
@@ -109,7 +197,9 @@ extern "C" int replayFieldEvent(const uint8_t* overlay, unsigned size, const uin
         }
         if (host.external || scene.field.request != Exit::idle) return i;
     }
-    return -4;
+    // Some scripts wait for ever, such as command 34's variant 11. The
+    // reference compares every frame up to the limit.
+    return 4096;
 }
 
 extern "C" int loadFieldScript(const uint8_t* overlay, unsigned size, const uint8_t* offsets,

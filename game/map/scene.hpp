@@ -30,6 +30,8 @@ struct Scene {
     std::optional<Vector3> dialogueAnchor;
     Message message;
     std::optional<EventScripts> scripts;
+    DialogueFont font;  // main pack, for dialogue spacing
+    Pack pack;          // main pack, for portrait palettes
     std::optional<FieldCommands> commands;
     enum class ScriptPhase { setup, execute, advance };
     ScriptPhase scriptPhase = ScriptPhase::setup;
@@ -182,6 +184,8 @@ struct Scene {
                 if (message.event < EventScripts::count) {
                     FieldCommands next;
                     next.scripts = *scripts;
+                    next.font = font;
+                    next.portraits.pack = pack;
                     if (next.load(message.event)) {
                         commands = std::move(next);
                         scriptPhase = ScriptPhase::setup;

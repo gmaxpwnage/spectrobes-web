@@ -8,6 +8,9 @@
 namespace spectrobes::map {
 
 // 02097244. The numeric values are the map's requests, including holes.
+// Nothing in the US release requests `encounter` (11): every write to the
+// request at field+0x4896 stores a constant, and none is 11. The map
+// still handles it like `battle`.
 enum class Exit : uint16_t {
     idle, reset, reload, battle, excavation, unused5, move, lab, planetSelect,
     mobile, unused10, encounter, unused12, items, tools, equipment, minerals,
@@ -30,11 +33,20 @@ struct Encounter {
 using ObjectState = std::array<uint32_t, 5>;
 
 struct Save {
+    // Four-byte records at save+0x12E8, the list WakeUp picks from.
+    struct Fossil {
+        uint16_t id = 0;
+        uint8_t value = 0, flags = 0;
+        bool blank() const { return !id && !value && !flags; }
+    };
     struct SymbolState {
         Vector3 position{};
         int32_t index = -1;
     };
     Party party;
+    std::array<uint8_t, 72> itemCounts{};  // save+0x1504
+    std::array<Fossil, 99> fossils{};
+    std::array<uint32_t, 2> unlocked{};    // save+0x154C, set by 02013AF4, then the inventory
     Location location;
     bool surfaceFlag = false;
     uint16_t transferDelay = 0;
@@ -44,6 +56,15 @@ struct Save {
     std::array<SymbolState,16> symbols{};
     uint32_t status = 0;
     std::array<uint32_t, 20> progress{};
+    std::array<uint8_t, 8> milestones{};  // save+0x58, tested by command 27; meaning unknown
+    // Hit points in the seven 64-byte records from save+0x1124, and the
+    // party's own at save+0x15FC.
+    struct Vitals {
+        uint16_t hp = 0, maxHp = 0;
+    };
+    std::array<Vitals, 7> vitals{};
+    uint16_t maxHp = 0;      // save+0x15FE, beside party.hp
+    uint8_t mark1578 = 0;    // save+0x1578, set to 55 by command 34; meaning unknown
     std::array<uint32_t, 4> counters{};
     std::vector<ObjectState> objects;
     Vector3 eye{}, focus{}, offset{};
@@ -60,6 +81,37 @@ struct Save {
         else progress[id/32] &= ~mask;
     }
     void complete(unsigned id) { setFlag(id,true); }
+
+    // 020127E8 stores a fossil in the first blank record. 02012D80 assumes
+    // the list is packed: it strides forward by (99 - 1) / 16 records until
+    // it lands on a blank one, then walks back to the end of the packed
+    // run. Returns false when the list is full.
+    bool addFossil(Fossil fossil) {
+        const int last = int(fossils.size()) - 1, stride = last >> 4;
+        int index = 0, step = 1;
+        for (;;) {
+            if (fossils[index].blank()) {
+                if (step > 0 && index == 0) break;
+                if (step > 0) step = -1;
+                if (--index < 0) {  // the original would read before the list
+                    index = 0;
+                    break;
+                }
+            } else if (step > 0) {
+                index += stride;
+                if (index > last) {
+                    index = last;
+                    step = -1;
+                }
+            } else {
+                if (index == last) return false;
+                ++index;
+                break;
+            }
+        }
+        fossils[index] = fossil;
+        return true;
+    }
 };
 
 struct Field {
@@ -68,6 +120,7 @@ struct Field {
     Vector3 position{}, eye{}, focus{}, shopFocus{}, offset{};
     uint16_t heading = 0;
     bool scripted = false;
+    bool statusChanged = false;  // +0x48BB, raised by 020ACACC after healing
     std::vector<ObjectState> objects;
 };
 

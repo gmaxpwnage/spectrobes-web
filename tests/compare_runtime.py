@@ -32,6 +32,7 @@ from followup_reference import compare_followups, compare_initializers, compare_
 from contact_reference import compare_contacts, compare_reactions, compare_impacts
 from unit_reference import compare_motion, compare_unit_scripts
 from ultimate_reference import compare_ultimate
+from cast_reference import compare_cast
 from field_reference import compare_field_replay
 from lineup_reference import compare_lineups
 from input_reference import compare_input
@@ -367,3 +368,4 @@ arm.mem_map(0x02000000, 0x400000)
 for image in (rom.loadArm9().sections[0], rom.loadArm9Overlays()[9]):
     arm.mem_write(image.ramAddress, bytes(image.data))
 compare_ultimate(arm, call, native, image.data, rom)
+compare_cast(arm, call, native, bytes(image.data), rom)
