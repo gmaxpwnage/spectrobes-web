@@ -52,9 +52,7 @@ struct BattleResources {
         const auto file = model.half((actor ? 12 : 16) + 2*track);
         const auto clip = model.half(table + animation*8 + 2*track);
         if (!file) return {};
-        // 02019BC0 binds the first clip for a negative selection.
-        // A nonnegative out-of-range index leaves the old binding alone.
-        return ClipBank{archive().entry(file)}.length(int16_t(clip) < 0 ? 0 : clip);
+        return ClipBank{archive().entry(file)}.selectedLength(int16_t(clip));
     }
 };
 

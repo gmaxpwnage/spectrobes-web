@@ -122,7 +122,7 @@ extern "C" void introTest(int save, int pending, int* out) {
     menu.prompt.foreground.mode = 4;
     int notices = 0;
     auto service = [&](Action action, int = 0, int = 0) {
-        if (action == Action::beginSaveNotice) ++notices;
+        if (action == Action::searchGames) ++notices;
     };
     for (int frame = 0; frame < 95; ++frame) {
         state.sprites(service);

@@ -60,6 +60,21 @@ struct Stage {
         return stage;
     }
 
+    // The arena's own function (its record +4), called in each frame: 26 functions turn the backdrop slowly. Any other
+    // arena stands still.
+    bool turn() {
+        switch (update) {
+        case 0x020A8418: case 0x020B68AC: case 0x020B68C0: case 0x020B68E8: case 0x020B68FC: case 0x020B6910: case 0x020B6924:
+        case 0x020B6938: case 0x020B694C: case 0x020B6960: case 0x020B6974: case 0x020B6988: case 0x020B699C: case 0x020B69B0:
+        case 0x020B69C4: case 0x020B69D8: case 0x020B69EC: case 0x020B6A00: case 0x020B6A14: case 0x020B6A28: case 0x020B6A3C:
+        case 0x020B6A50: case 0x020B6A64: case 0x020B6A78: case 0x020B6A8C:
+            backdrop.yaw += 64;
+            return true;
+        case 0x020A8404: backdrop.yaw += 128; return true;
+        default: return false;
+        }
+    }
+
     // 0209C5C0. The non-casting side can be moved back to the first
     // formation on return from an Ultimate. Boss arenas keep their row.
     unsigned formation(const Scene& scene, unsigned encounter, unsigned side, unsigned row) const {

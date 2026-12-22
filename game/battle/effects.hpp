@@ -80,8 +80,8 @@ inline int projectileSpeed(uint32_t tag) {
 
 // 020A1FF0 is used both at spawn time and in per-frame callbacks.
 inline void faceCamera(Actor& actor, const CameraRig& camera) {
-    actor.rotation[0].angle = camera.yaw * 4096;
-    actor.rotation[1].angle = -camera.pitch * 4096;
+    actor.rotation[0].angle = camera.orbit.yaw * 4096;
+    actor.rotation[1].angle = -camera.orbit.pitch * 4096;
 }
 
 // 020B41E4. This attached effect follows the owner's collision radius.
@@ -100,7 +100,7 @@ inline bool updateEffect(uint32_t tag, Actor& actor, const CameraRig& camera, Mo
         case 0x020B1E0C: case 0x020B25D8: case 0x020B29A4: case 0x020B2B94:
         case 0x020B2FE4: case 0x020B39E8: case 0x020B4150: case 0x020B5558:
         case 0x020B5790:
-            actor.rotation[0].angle = camera.yaw * 4096;
+            actor.rotation[0].angle = camera.orbit.yaw * 4096;
             return true;
     }
     const auto height = effectHeight(tag);

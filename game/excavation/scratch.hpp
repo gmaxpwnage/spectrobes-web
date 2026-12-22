@@ -2,21 +2,20 @@
 
 #include "field_ui.hpp"
 #include "operations.hpp"
+#include "result.hpp"
+#include "slabs.hpp"
+#include "tools.hpp"
 #include <algorithm>
 
 namespace spectrobes::excavation {
 
 struct ScratchState {
-    // Only the reset writes are known for these tool-specific work areas.
-    struct ToolWork {
-        uint16_t tool4Count = 0;
-        int16_t tool4Index = -1;
-        std::array<uint16_t, 20> tool4Samples{};
-        std::array<uint32_t, 2> tool5{};
-        uint16_t tool6Counter = 0;
-        std::array<uint32_t, 4> tool7{};
-        std::array<uint16_t, 3> tool7Parameters{16, 0, 0};
-    } work;
+    RockSlabs rock;
+    Toolbox tools;
+    PressureGauge pressure;
+    DamageGauge damage;
+    CleaningGauge cleaning;
+    Scanner scanner;
     enum class ResultTask : uint32_t { none = 0, animation = 6, acknowledge = 7, leave = 8 };
     ResultTask resultTask = ResultTask::none;
     std::array<uint8_t, 11> spriteFlags{};
@@ -25,17 +24,16 @@ struct ScratchState {
     uint32_t done = 0;
     uint32_t resumeStep = 0;
     uint16_t activeTool = 0;
-    uint16_t status = 0;
-    uint16_t category = 0;
-    uint16_t percent = 0;
-    uint16_t result = 0;
-    uint16_t selection = 0;
-    uint16_t timer = 0;
-    uint16_t counter = 0;
-    uint32_t toolValue = 0;
+    uint16_t lastTool = 0;
+    bool mineral = false; // Otherwise the find is a fossil.
+    ResultScreen result;
+    uint32_t breath = 0; // Set while the player blows on the microphone.
     uint32_t step = 0;
 
-    bool special() const { return category == 3 || activeTool == 5; }
+    // Tools 3 and 5 settle the result by chance.
+    bool gambled() const { return lastTool == 3 || activeTool == 5; }
+
+    bool confirmed() const { return ui.input.tapped || ui.input.pressedA; }
 
     // 020957E0, 02095824, 0209586C replace the current local task.
     template<class Run>
@@ -48,11 +46,15 @@ struct ScratchState {
         resultTask = task;
         run(Op::pushTask);
         if (task == ResultTask::animation) run(Op::setupStage6);
-        if (task == ResultTask::acknowledge) run(Op::setupStage7);
+        if (task == ResultTask::acknowledge) {
+            result.experience = Rating::add(result.experience, rating().experience()); // 0209E768
+            run(Op::setupStage7);
+        }
+        if (task != ResultTask::leave) result.startRows();
     }
 
     // 02096610, 020965BC, 020965B0. These run after drawing stages 6
-    // and 7, so a counter change from this frame is visible immediately.
+    // and 7, so a page change from this frame is visible immediately.
     template<class Run>
     void tickTasks(Run& run) {
         switch (resultTask) {
@@ -60,14 +62,14 @@ struct ScratchState {
             run(Operation::tickTasks);
             return;
         case ResultTask::animation:
-            if (counter != 9) return;
-            timer = 0;
-            counter = 2;
+            if (result.page != ResultScreen::findPages) return;
+            result.ticks = 0;
+            result.page = 2; // The title is already there.
             for (auto& flags : spriteFlags) flags |= 2;
             enterResult(ResultTask::acknowledge, run);
             return;
         case ResultTask::acknowledge:
-            if (counter != 6 || !(ui.input.tapped || ui.input.pressedA)) return;
+            if (result.page != ResultScreen::summaryPages || !confirmed()) return;
             break;
         case ResultTask::leave:
             break;
@@ -78,10 +80,10 @@ struct ScratchState {
 
     template<class Run>
     void showResult(Run& run) {
-        if (result == 0) {
+        if (!mineral) {
             enterResult(ResultTask::animation, run);
         } else {
-            timer = counter = 0;
+            result.ticks = result.page = 0;
             enterResult(ResultTask::acknowledge, run);
         }
     }
@@ -114,21 +116,7 @@ struct ScratchState {
         stopToolSounds(run);
         if (activeTool >= 4 && activeTool <= 8) run(Op::stopTool);
         activeTool = tool;
-        ui.locked = false;
-        ui.toolState = 0;
-        switch (tool) {
-        case 4:
-            work.tool4Count = 0;
-            work.tool4Index = -1;
-            work.tool4Samples.fill(0);
-            break;
-        case 5: work.tool5.fill(0); break;
-        case 6: ui.toolTimer = work.tool6Counter = 0; break;
-        case 7:
-            work.tool7.fill(0);
-            work.tool7Parameters = {16, 0, 0};
-            break;
-        }
+        tools.prepare(tool);
         if (tool >= 4 && tool <= 8) run(Op::startTool);
         ui.highlight(tool);
         run(Op::showRemaining);
@@ -141,17 +129,17 @@ struct ScratchState {
     template<class Run>
     void handleToolbar(Run& run) {
         using Op = Operation;
-        if (ui.locked) return;
+        if (tools.busy(activeTool)) return;
         const int button = ui.input.toolbarButton();
         if (button < 0) return;
         if (button == 5) {
-            if (status == 15 || percent == 100) return;
+            if (damage.broken() || cleaning.percent == 100) return;
         } else if (!run(Op::introDone)) return;
         if (button >= 1 && button <= 3) {
             selectTool(ui.tools[button - 1], run);
             return;
         }
-        if (button == 4 && !ui.canFinish) return;
+        if (button == 4 && !cleaning.canFinish) return;
         stopToolSounds(run);
         if (button == 0) {
             resumeStep = step;
@@ -162,7 +150,7 @@ struct ScratchState {
             ui.displayControl |= 0x1f00;
             run(Op::confirmSound);
         } else {
-            ui.toolState = ui.toolTimer = 0;
+            tools.interrupt();
             openDialog(button == 4, run);
         }
     }
@@ -173,6 +161,39 @@ struct ScratchState {
             ui.notificationShown = true;
             run(Operation::showNotification);
         }
+    }
+
+    // 020A0970. Hosts call this for Operation::updateHud.
+    template<class Sounds>
+    void updateGauges(bool sturdy, unsigned level, Random& random, Sounds& sounds) {
+        if (pressure.update(!damage.broken() && !sturdy && activeTool != 5, level, random, sounds))
+            ++damage.damage;
+        damage.update();
+        cleaning.update(sounds);
+    }
+
+    // The first half of 02096C24, which runs after the fade-in.
+    template<class Sounds>
+    ToolResult dig(const ToolTouch& touch, DigSite& site, Sounds& sounds) {
+        const auto result = tools.update(activeTool, touch, site, sounds);
+        if (result.used) lastTool = activeTool;
+        if (!gambled()) cleaning.percent = uint16_t(site.ground.percentComplete());
+        return result;
+    }
+
+    // 02097EBC. The first tap also starts the clock.
+    template<class Sounds>
+    void breakRock(const ToolTouch& touch, DigSite& site, Sounds& sounds) {
+        rock.advance();
+        if (!touch.tapped || !touch.onField()) return;
+        ui.clock.running = true;
+        const auto target = site.camera.unproject(touch.at).nearPoint;
+        if (rock.smash({target.x, target.y}, site.ground.angles, site.random)) sounds.play(toolTrack, 132);
+    }
+
+    Rating rating() const {
+        return {damage.damage, ui.clock.minutes, ui.clock.seconds, scanner.ticksUsed,
+                cleaning.percent, lastTool, activeTool};
     }
 
     // 0209D86C. Input eligibility uses the step from the start of this update.
@@ -280,34 +301,34 @@ struct ScratchState {
         if (ui.dialog.choice == 0) {
             step = resumeStep;
             ui.dialog.hide();
-            ui.dialogState = 0;
+            tools.use.armed = false;
         } else if (!finish) {
             enterResult(ResultTask::leave, run);
         } else {
-            if (percent < 95) run(Op::handleStatus15);
-            else if (percent != 100) run(Op::finishSpecial);
-            else run(Op::finishNormal);
+            if (cleaning.percent < 95) run(Op::announceFailure);
+            else if (cleaning.percent != 100) run(Op::announceSuccess);
+            else run(Op::announcePerfect);
             ui.dialog.hide();
             showResult(run);
         }
     }
 
-    // 020961E8. The status-15 path takes precedence over a simultaneous
+    // 020961E8. A broken find takes precedence over a simultaneous
     // 100% reading. Keep the final draw even when a transition starts.
     template<class Run>
     void updateDigging(Run& run) {
         using Op = Operation;
-        toolValue = run(activeTool == 7 ? Op::readTool7 : Op::readTool);
+        breath = run(activeTool == 7 ? Op::readTool7 : Op::readTool);
         updateField(run);
-        if (status == 15) {
-            run(Op::handleStatus15);
-            timer = counter = 0;
+        if (damage.broken()) {
+            run(Op::announceFailure);
+            result.ticks = result.page = 0;
             enterResult(ResultTask::acknowledge, run);
-            if (!special()) run(Op::updateResult);
+            if (!gambled()) run(Op::updateResult);
         }
-        if (percent == 100 && status != 15) {
-            selection = 0;
-            run(special() || status != 0 ? Op::finishSpecial : Op::finishNormal);
+        if (cleaning.percent == 100 && !damage.broken()) {
+            pressure.value = 0;
+            run(gambled() || damage.damage != 0 ? Op::announceSuccess : Op::announcePerfect);
             showResult(run);
         }
         run(Op::drawDigging);

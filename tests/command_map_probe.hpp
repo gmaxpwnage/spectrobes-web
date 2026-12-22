@@ -178,7 +178,7 @@ extern "C" int replayFieldEvent(const uint8_t* overlay, unsigned size, const uin
         for (auto f : save.fossils) stock = ((stock * 31 + f.id) * 31 + f.value) * 31 + f.flags;
         for (auto bits : save.unlocked) stock = stock * 31 + bits;
         for (auto v : save.vitals) stock = (stock * 31 + v.hp) * 31 + v.maxHp;
-        stock = ((stock * 31 + save.party.hp) * 31 + save.maxHp) * 31 + save.mark1578;
+        stock = ((stock * 31 + save.party.hp) * 31 + save.maxHp) * 31 + save.ultimate;
         stock = stock * 31 + scene.field.statusChanged;
         const auto& l = save.location;
         for (unsigned v : {unsigned(l.flags), unsigned(l.position.x), unsigned(l.position.y),

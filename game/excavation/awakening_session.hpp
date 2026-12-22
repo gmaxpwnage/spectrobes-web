@@ -1,5 +1,7 @@
 #pragma once
 
+#include "awakening_screen.hpp"
+#include "awakening_stage.hpp"
 #include "fossil_carousel.hpp"
 #include "name_entry.hpp"
 #include "scene_update.hpp"
@@ -13,8 +15,8 @@ struct AwakeningSession {
     enum class Event {
         dissolveSelection, loadSelection, buildSelection, buildIcons,
         drawSelectionFrame, checkCapacity, refreshSelection, refreshCursor,
-        begin3d, reset3d, drawExtra, prepareModel, animateModel, prepareVoice,
-        loadVoice, finishModel, drawMain, drawAccessory, drawFlash, drawVoice, submit3d
+        begin3d, reset3d, drawCameraPath, prepareScene, applyCamera, startListening,
+        advanceClips, drawTube, drawMachine, raiseFossil, drawVoice, submit3d
     };
     using Phase = Awakening::Phase;
     using Action = Awakening::Action;
@@ -27,12 +29,28 @@ struct AwakeningSession {
     FossilCarousel carousel;
     VoiceScene voice;
     NameEntry naming;
-    uint16_t step = 1, bottomBrightness = 0, modelAngle = 0;
-    bool showExtra = false, showAccessories = false, selectionAnimationFinished = false;
+    uint16_t step = 1, bottomBrightness = 0, laserHeading = 0;
+    AwakeningStage stage;
+    AwakeningScreen screen;
+    std::vector<AwakeningSprite> sprites; // As placed when the screen was loaded.
+    // The shutter map that is on screen, if one is moving. See Shutters::draw.
+    int shutterStep = 0, shutterEdge = 0;
     int32_t fossilY = 0;
     uint16_t descriptor = 0;
 
-    AwakeningSession() { fade.begin(Scene::wakeUp); }
+    // `bothModes` tells whether the flag AwakeningScreen::bothModesFlag is set.
+    explicit AwakeningSession(AwakeningStage::Files files = {}, bool bothModes = false) {
+        fade.begin(Scene::wakeUp);
+        voice.modesUnlocked = bothModes;
+        screen.enter(bothModes);
+        voice.mainControl = screen.main.control;
+        voice.subControl = screen.sub.control;
+        voice.scrollLeft = screen.scrollLeft;
+        voice.scrollRight = screen.scrollRight;
+        voice.brightness = bottomBrightness = screen.dark;
+        stage.files = std::move(files);
+        stage.show(MachineStage::carousel);
+    }
 
     // 020A88EC scrolls both layers while blending. The last six frames
     // load in ascending order and are handed to the next screen in reverse.
@@ -70,6 +88,9 @@ struct AwakeningSession {
             if (voice.frame == 6) {
                 run(Event::loadSelection);
                 run(Event::buildSelection);
+                screen.showSelection(voice.modesUnlocked);
+                sprites.clear();
+                voice.mainControl = screen.main.control;
                 run(Event::buildIcons);
                 run(FossilCarousel::Event::refreshLabels);
             }
@@ -134,23 +155,23 @@ struct AwakeningSession {
     void drawSelection(Run& run) {
         run(Event::begin3d);
         run(Event::reset3d);
-        if (showExtra) run(Event::drawExtra);
-        run(Event::prepareModel);
-        run(Event::animateModel);
+        if (stage.part(MachinePart::cameraPath)) run(Event::drawCameraPath);
+        run(Event::prepareScene);
+        run(Event::applyCamera);
         if (selection.phase == Phase::preparing) {
-            modelAngle += 91;
-            if (selectionAnimationFinished) {
+            laserHeading += 91;
+            const auto& path = stage.part(MachinePart::fossilPath);
+            if (path && path->finished()) {
                 step = voice.nextStep = 2;
                 voice.record = selection.selected;
                 voice.phase = VoiceScene::Phase::entering;
-                run(Event::prepareVoice);
-                run(Event::loadVoice);
+                run(Event::startListening);
             }
         }
-        run(Event::finishModel);
-        run(Event::drawMain);
-        if (showAccessories)
-            for (unsigned i = 0; i < 6; ++i) run(Event::drawAccessory, i);
+        run(Event::advanceClips);
+        run(Event::drawTube);
+        if (stage.part(MachinePart::room))
+            for (unsigned i = 0; i < 6; ++i) run(Event::drawMachine, i);
         run(Event::submit3d);
     }
 
@@ -159,20 +180,77 @@ struct AwakeningSession {
     void drawVoice(Run& run) {
         run(Event::begin3d);
         run(Event::reset3d);
-        run(Event::prepareModel);
-        run(Event::animateModel);
-        modelAngle += 91;
-        if (voice.phase == VoiceScene::Phase::brighten) run(Event::drawFlash);
-        run(Event::finishModel);
+        run(Event::prepareScene);
+        run(Event::applyCamera);
+        laserHeading += 91;
+        if (voice.phase == VoiceScene::Phase::brighten) run(Event::raiseFossil);
+        run(Event::advanceClips);
         run(Event::drawVoice);
         run(Event::submit3d);
     }
 
+    // The stage and the shutters follow the events before the host sees them.
+    void follow(Awakening::Action action) {
+        if (action == Awakening::Action::prepareRecord) stage.placeFossil(selection.selected.id);
+        if (action == Awakening::Action::prepareSprites) stage.show(MachineStage::opening);
+    }
+    void follow(VoiceScene::Action action) {
+        using Action = VoiceScene::Action;
+        using Pose = AwakenedSpectrobe::Pose;
+        switch (action) {
+        case Action::drawEntry:
+        case Action::drawDissolve: moveShutters(voice.frame, 17); break;
+        case Action::showRevealLaser: stage.show(MachineStage::reveal, MachinePart::laser); break;
+        case Action::hideFossilPath: stage.part(MachinePart::fossilPath).reset(); break;
+        case Action::showSetup: stage.show(MachineStage::reveal, MachinePart::setup); break;
+        case Action::loadListening:
+            screen.showListening(voice.modesUnlocked);
+            voice.subControl = screen.sub.control;
+            break;
+        case Action::loadReveal:
+            screen.showReveal();
+            sprites = {AwakeningSprite::reveal()};
+            voice.mainControl = screen.main.control;
+            break;
+        case Action::hideSetup: stage.part(MachinePart::setup).reset(); break;
+        case Action::hideFossil: stage.fossil.reset(); break;
+        case Action::loadSpectrobe: stage.loadSpectrobe(voice.record.id, voice.challenge.variant); break;
+        case Action::spectrobeAppears: stage.pose(Pose::appear); break;
+        case Action::spectrobeStands: stage.pose(Pose::stand); break;
+        case Action::hideMachine: stage.hideMachine(); break;
+        case Action::hideLaser: stage.part(MachinePart::laser).reset(); break;
+        default: break;
+        }
+    }
+    void follow(NameEntry::Event event) {
+        using Event = NameEntry::Event;
+        if (event == Event::drawExit) moveShutters(naming.frame, 17);
+        if (event == Event::unloadSpectrobe) stage.spectrobe.reset();
+        if (event == Event::hideMachine) stage.hideMachine();
+        if (event == Event::hideLaser) stage.part(MachinePart::laser).reset();
+    }
+    void follow(Event event) {
+        switch (event) {
+        case Event::dissolveSelection:
+        case Event::drawSelectionFrame: moveShutters(voice.frame, 18); break;
+        case Event::startListening: stage.startListening(); break;
+        case Event::raiseFossil: stage.raiseFossil(); break;
+        case Event::advanceClips: stage.advance(); break;
+        default: break;
+        }
+    }
+    template<class Other>
+    void follow(Other) {}
+
     // Step 3 borrows the name editor and returns to the same carousel.
     template<class Run>
     bool tickNaming(NameKeyboard::Input input, const KeyboardTables& tables,
-                    const NameFilter& filter, Run&& run) {
+                    const NameFilter& filter, Run&& host) {
         if (step != 3) return false;
+        auto run = [&](auto event, auto... details) {
+            follow(event);
+            return host(event, details...);
+        };
         return scenes.tick(Handler::nameUpdate, [&](Operation op) -> int {
             switch (op) {
             case Operation::tickTasks: fade.tick(voice.brightness, bottomBrightness); break;
@@ -197,8 +275,12 @@ struct AwakeningSession {
 
     // Unrecovered services receive a typed event and optional resource index.
     template<class Run>
-    bool tick(Input input, const Inventory& records, const VoiceSamples& samples, Run&& run) {
+    bool tick(Input input, const Inventory& records, const VoiceSamples& samples, Run&& host) {
         if (step == 3) return false;
+        auto run = [&](auto event, auto... details) {
+            follow(event);
+            return host(event, details...);
+        };
         using Op = Operation;
         return scenes.tick(selectHandler(Scene::wakeUp, step), [&](Op op) -> int {
             switch (op) {
@@ -207,11 +289,13 @@ struct AwakeningSession {
             case Op::wakeInput: updateSelection(input, records, run); break;
             case Op::drawWake: drawSelection(run); break;
             case Op::wakeSecondPhase:
+                voice.animationFinished = stage.spectrobe && stage.spectrobe->finished();
                 voice.tick({input.cancel, input.tap, input.x, input.y}, samples,
                            [&](VoiceScene::Action action) {
-                    if (action == VoiceScene::Action::buildScreen) {
+                    if (action == VoiceScene::Action::placeSprites) {
                         voice.challenge.configure(descriptor);
                         voice.switchX = 12;
+                        sprites = AwakeningSprite::listening(voice.challenge, voice.modesUnlocked);
                     }
                     return run(action);
                 });
@@ -232,6 +316,12 @@ struct AwakeningSession {
             }
             return 0;
         });
+    }
+
+private:
+    void moveShutters(uint16_t frame, int edge) {
+        shutterStep = frame;
+        shutterEdge = edge;
     }
 };
 

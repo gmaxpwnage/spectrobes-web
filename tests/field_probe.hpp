@@ -19,6 +19,7 @@ extern "C" bool roomBattle(const uint8_t* file, unsigned size, const uint8_t* ma
         Services& player() { return *this; }
         auto& symbols() { return randomSource; }
         bool flag(unsigned) { return false; }
+        void bury(spectrobes::Bytes) {}
         spectrobes::Bytes archive(const std::string& name) {
             return name == "Apl_Kan/P2A3b.bin" ? file : spectrobes::Bytes{};
         }
@@ -32,7 +33,7 @@ extern "C" bool roomBattle(const uint8_t* file, unsigned size, const uint8_t* ma
     save.location.flags = 0x2308;
     save.location.scene = 2;
     map::Scene room;
-    if (!room.enterRoom({main+0x7347C,258},save,services) || room.symbols.empty()) return false;
+    if (!room.enterRoom({main+0x7347C,258},save,services) || !room.placeSymbols(save,services.symbols()) || room.symbols.empty()) return false;
     // Put the player at the first placed symbol to guarantee contact.
     room.field.position = room.symbols.front().position;
     if (!room.updateSymbols(save,services.symbols()) || room.field.request != map::Exit::battle)

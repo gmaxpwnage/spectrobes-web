@@ -122,6 +122,17 @@ struct UnitScript : ScriptCursor {
         if (!valid()) return stop(error);
         auto& track = animation.tracks.front();
         switch (instruction.value) {
+            case 0x020A3CD0: {  // A fallen partner comes back near its leader, with all of its health.
+                const auto& leader = host.targeting().units[unit.side * 3];
+                const auto shift = [&] { return int(host.random() & 0xFFFF) - 0x8000; };
+                unit.center.x = leader.center.x + shift();
+                unit.center.y = leader.center.y + shift();
+                phase = previousPhase = 0;
+                unit.radius = int32_t(read(definition + 92));
+                unit.state &= uint16_t(~2);
+                host.heal(unit.maxHp);
+                break;
+            }
             case 0x020B6F4C:
                 host.partnerFinished(unit.side);
                 break;

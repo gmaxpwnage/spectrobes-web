@@ -142,12 +142,12 @@ extern "C" void exitSurface(int* p) {
     auto& walk = player.walk;
     walk.ignoreGround = p[6];
     field.position = {p[7], p[8], p[9]};
-    save.counters.fill(99);
+    save.dug.fill(99);
     player.transfer(portal, save, field, tasks, host);
     const auto& loc = save.location;
     const int values[] = {loc.flags, portal.argument, int(save.status), save.display, save.transferDelay,
                           save.mapId, loc.heading, loc.position.x, loc.position.y, loc.position.z,
-                          int(field.request), field.exitSound, host.soundId, int(save.counters[0]),
+                          int(field.request), field.exitSound, host.soundId, int(save.dug[0]),
                           walk.active, walk.run, walk.target.x, walk.target.y, walk.target.z,
                           walk.remaining, walk.facing, walk.ignoreGround, tasks.exitDelay};
     std::copy_n(values, 23, p);

@@ -44,6 +44,7 @@ struct SceneState {
     uint16_t exitSelection = 0;
     uint16_t top = 0x401f, bottom = 0x401f;
     int logo = 0, status = 0;
+    static constexpr int stopped = 99; // the result of every job once a message told to turn the power off
     bool warning = false, exitRequested = false, exitReady = false;
     bool hasSave = false, hasBackup = false, backupNeedsPrompt = false;
     uint8_t lastRequest = 0;
@@ -370,7 +371,7 @@ private:
                 tasks.pop();
                 controller.menu.dialog = Dialog::idle;
                 controller.menu.prompt.stage = Stage::hold;
-                service(Action::prepareWrite);
+                service(Action::prepareWrite, 1);
                 dialog.draw(4, false, service);
                 service(Action::recordTime);
                 service(Action::saveBackup, 128, 1);

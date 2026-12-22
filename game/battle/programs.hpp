@@ -4,8 +4,10 @@
 #include "commands.hpp"
 #include "actor_script.hpp"
 #include "roster.hpp"
+#include "species.hpp"
 #include "field_battle.hpp"
 #include "actor_setup.hpp"
+#include "effect_updates.hpp"
 #include "followups.hpp"
 #include "hit_reactions.hpp"
 #include <optional>
@@ -21,6 +23,7 @@ class Programs : public Services {
     unsigned encounterId = 0;
     ScriptImage image;
     std::optional<FieldBattle> fieldBattle;
+    std::optional<Stage> stage;  // Of the last deployment
 
     struct Channel {
         Programs& runtime;
@@ -36,6 +39,8 @@ class Programs : public Services {
             return {runtime.scene.units, runtime.scene.combat, runtime.movementTables()};
         }
         int hp() { return targeting().hp(index); }
+        void heal(int value) { if (index < 6) runtime.health(index) = int16_t(value); }
+        uint32_t random() { return runtime.random(); }
         int leaderFriction(unsigned side) { return runtime.scene.units[side * 3].friction; }
         Actor* attachment() {
             const int slot = runtime.attachments[index];
@@ -78,7 +83,15 @@ class Programs : public Services {
     std::array<std::optional<Slot<ActorScript>>, Scene::actorCount> actorScripts;
     std::array<int, 6> attachments{};
     std::array<uint16_t, 6> wanderTicks{};
+    Techniques unused;
+    uint32_t frames = 0;  // Since the start of the battle. The original counts the screen's since the console's (02084558).
 
+    // 0209E678
+    uint32_t random() {
+        uint32_t word = 0;
+        image.word(0x020C0FBC + 4 * scene.randomWord, word);
+        return scene.random(word);
+    }
     int16_t& health(unsigned i) { return scene.combat.teams[i / 3].hp[i % 3]; }
 
     void finishSpawn(unsigned index) {
@@ -102,6 +115,8 @@ public:
     }
     Programs(const Programs&) = delete;
     Programs& operator=(const Programs&) = delete;
+
+    const StageLayer* backdrop() const { return stage ? &stage->backdrop : nullptr; }
 
     auto& script(unsigned index) { return partyScripts[index]->reader; }
     auto& actorScript(unsigned index) { return actorScripts[index]->reader; }
@@ -190,6 +205,7 @@ public:
                 if (!this->resources.definition(entry.kind, entry.species)) return false;
             }
         }
+        this->stage = stage;
         const auto* scales = scene.arena.shadowScales;
         scene.arena = stage.arena;
         scene.arena.shadowScales = scales;
@@ -270,7 +286,9 @@ public:
     // 02095F1C advances the surviving tracks after release and before
     // the camera update. A clip started this tick gets its first step here.
     void run(Pass pass) {
+        if (pass == Pass::stage && stage) stage->turn();
         if (pass != Pass::advanceAnimations) return Services::run(pass);
+        ++frames;
         for (unsigned i = 0; i < partyScripts.size(); ++i)
             if (scene.units[i].present && partyScripts[i]) script(i).animation.advance();
         for (unsigned i = 0; i < actorScripts.size(); ++i)
@@ -289,8 +307,23 @@ public:
                             scene.actions[actor.side].age, scene.arena.shadowScales);
             return;
         }
-        if (!updateEffect(tag, actor, scene.camera, this->movementTables()))
-            this->actorCallback(update, index, actor);
+        if (updateEffect(tag, actor, scene.camera, this->movementTables())) return;
+        const auto unit = [&](int slot) { return unsigned(slot) < scene.units.size() ? &scene.units[slot] : nullptr; };
+        const auto alive = [&](int slot) { return unsigned(slot) < partyScripts.size() && health(slot) != 0; };
+        const Unit* owner = unit(actor.owner);
+        struct Host {
+            Programs& runtime;
+            Actor& actor;
+            void playSound(int bank, int id) { runtime.playSound(bank, id); }
+            void burst(uint32_t definition) {
+                runtime.spawn(definition, Spawn{actor.side, actor.rotation[0].angle, actor.center.x >> 12, actor.center.y >> 12,
+                                                actor.altitude >> 12, actor.owner});
+            }
+        } host{*this, actor};
+        const bool parent = unsigned(actor.parent) < scene.actors.size() && scene.actors[actor.parent].present;
+        EffectUpdate<Host> single{actor, owner, alive(actor.owner), parent, unit(actor.aim.index), alive(actor.aim.index),
+                                  scene.camera, this->movementTables(), int(actorScript(index).read(actorScript(index).definition + 112)), host};
+        if (!owner || !single.run(tag)) this->actorCallback(update, index, actor);
     }
 
     uint32_t commandDefinition(unsigned index) {
@@ -305,6 +338,39 @@ public:
         return {*this, image, scene, side, keys.held, keys.pressed, keys.released};
     }
 
+
+    bool controlSpecies(uint32_t tag, unsigned index, Unit& unit) {
+        struct Host {
+            Programs& runtime;
+            unsigned index;
+            unsigned slot(unsigned place) const { return index / 3 * 3 + place; }
+            int16_t& hp(unsigned place) { return runtime.health(slot(place)); }
+            Unit& member(unsigned place) { return runtime.scene.units[slot(place)]; }
+            // A place without a fighter has a work area too. Nothing reads it.
+            Techniques& work(unsigned place) {
+                return runtime.partyScripts[slot(place)] ? runtime.script(slot(place)).techniques : runtime.unused;
+            }
+            bool fighting() const { return runtime.scene.combat.flags & 1; }
+            uint32_t random() { return runtime.random(); }
+            uint32_t clock() const { return runtime.frames; }
+            uint16_t opponentFlags() const { return runtime.scene.records.sides[index < 3].battleFlags; }
+            Actor* attachment() { return runtime.script(index).host.attachment(); }
+            void detach() { runtime.attachments[index] = -1; }
+            Actor* launch(const Launch& request, bool attach) {
+                const int effect = runtime.launch(index, request);
+                if (attach) runtime.attachments[index] = effect;
+                return effect < 0 ? nullptr : &runtime.scene.actors[effect];
+            }
+            void script(uint32_t address) { runtime.script(index).cursor = address; }
+            void idle() { runtime.script(index).primary = 0x0209BC00; }
+            uint16_t duration() const { return runtime.script(index).duration; }
+            uint16_t firstEffect() const { return runtime.script(index).firstEffect; }
+            uint16_t secondEffect() const { return runtime.script(index).secondEffect; }
+        } host{*this, index};
+        SpeciesControl<Host> control{unit, script(index).techniques, script(index).host.targeting(), scene.arena,
+                                     scene.turns[unit.side], host};
+        return control.run(tag);
+    }
 
     // 0209B054 invokes the primary callback before the turn callback.
     // A wandering unit picks a direction, then accelerates for 30 ticks.
@@ -339,7 +405,8 @@ public:
             default: {
                 UnitController controller{unit, s.host.targeting()};
                 if (!controller.update(controllerTag(image, s.primary), s.techniques,
-                                       scene.records.sides[unit.side].formationThrust))
+                                       scene.records.sides[unit.side].formationThrust) &&
+                    !controlSpecies(controllerTag(image, s.primary), index, unit))
                     this->unitCallback(s.primary, index, unit);
                 break;
             }
@@ -367,7 +434,8 @@ public:
                 break;
             }
             default:
-                if (controllerTag(image, s.secondary)) this->unitCallback(s.secondary, index, unit);
+                if (const auto tag = controllerTag(image, s.secondary); tag && !controlSpecies(tag, index, unit))
+                    this->unitCallback(s.secondary, index, unit);
                 break;
         }
     }

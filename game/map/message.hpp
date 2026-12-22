@@ -59,6 +59,7 @@ struct Message {
     unsigned step = 0, delay = 0, frame = 0;
     int light = 0;
     uint16_t shade = 0, targetAlpha = 0, alpha = 0;
+    bool wantsShade = false;  // +0xE42, from the look ahead at the event
     bool keepShade = false, topScreen = false;
     unsigned variant = 0;
     Wipe wipe;
@@ -117,13 +118,13 @@ struct Message {
             case S::startShade:
                 brightness(tasks);
                 frame = 0;
-                if (shade) targetAlpha = 0;
+                if (wantsShade) shade = 1, targetAlpha = 0;
                 else alpha = 0;
                 break;
             case S::openShade:
                 brightness(tasks);
                 ++frame;
-                if (shade) {
+                if (wantsShade) {
                     targetAlpha = frame;
                     if (frame != 17) return true;
                 }

@@ -36,8 +36,16 @@ struct SceneUpdate {
             return;
         case Handler::confirmExit: scratch.updateDialog(false, run); break;
         case Handler::confirmFinish: scratch.updateDialog(true, run); break;
-        case Handler::scratch6: run(Op::stage6); break;
-        case Handler::scratch7: run(Op::stage7); break;
+        case Handler::scratch6:
+            run(Op::updateHud);
+            scratch.result.showFind(scratch.confirmed(), run);
+            run(Op::updateSprites);
+            break;
+        case Handler::scratch7:
+            run(Op::updateHud);
+            scratch.result.showSummary(run);
+            run(Op::updateSprites);
+            break;
         case Handler::scratch8: run(Op::stage8); break;
         default: return;
         }

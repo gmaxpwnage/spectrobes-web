@@ -54,6 +54,7 @@ struct EncounterSymbol {
         std::array<uint16_t, 8> choices{};
         std::array<std::array<uint16_t, 3>, 16> groups{};
     };
+    static constexpr int size = 4 * 4096;  // of the picture (020A7E28)
     enum class Goal { none, player, waypoint };
     Goal goal = Goal::none;
     unsigned index = 0;
@@ -113,14 +114,8 @@ struct EncounterSymbol {
         return true;
     }
 
-    // 020393FC. Hardware square root is floored before the last shift.
-    static int separation(Vector3 a, Vector3 b) {
-        Vector3 d{a.x - b.x, a.y - b.y, a.z - b.z};
-        const uint64_t square = uint64_t(vectorDot(d, d)) * 4;
-        auto root = uint64_t(std::sqrt(double(square)));
-        if (root > UINT32_MAX || root * root > square) --root;
-        return int((root + 1) / 2);
-    }
+    // 020393FC
+    static int separation(Vector3 a, Vector3 b) { return vectorDistance(a, b); }
 
     // 020A70B4 and 020A7F58. Type 4 stays at its initial coordinates
     // and starts request 20 without writing back a roaming position.

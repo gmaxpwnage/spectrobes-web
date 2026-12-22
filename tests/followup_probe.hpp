@@ -81,8 +81,8 @@ extern "C" bool setupActor(const uint8_t* image, unsigned length, const uint8_t*
     Combat combat;
     combat.teams[0].hp[1] = p[2];
     CameraRig camera(0);
-    camera.pitch = p[3];
-    camera.yaw = p[4];
+    camera.orbit.pitch = p[3];
+    camera.orbit.yaw = p[4];
     Actor actor;
     actor.aim = {1, 0, 45678};
     actor.direction = p[5];

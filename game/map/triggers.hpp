@@ -17,6 +17,18 @@ constexpr Vector3 direction(uint16_t heading) {
     return {component[i], 0, component[(i + 2) % 8]};
 }
 
+// 02096560. Whether the way `s` from p crosses the way `e` from a. Endpoints count, parallel ways do not.
+// Each product is rounded by itself, and an exact half goes up, so the order of the two ways matters.
+constexpr bool linesCross(Vector3 p, Vector3 s, Vector3 a, Vector3 e) {
+    const auto cross = [](Vector3 u, Vector3 v) { return fixedProduct(u.x, v.z) - fixedProduct(u.z, v.x); };
+    const Vector3 offset{p.x - a.x, 0, p.z - a.z};
+    const int determinant = cross(s, e);
+    const auto within = [determinant](int value) {
+        return value >= std::min(0, determinant) && value <= std::max(0, determinant);
+    };
+    return determinant && within(-cross(offset, e)) && within(-cross(offset, s));
+}
+
 struct Trigger {
     Vector3 impulse{};
     int event = -1;
@@ -25,20 +37,9 @@ struct Trigger {
     int enableFlag = -1, disableFlag = -1;
     bool enabled = true;
 
-    // 02096560. Include endpoints but reject parallel segments. Each
-    // product rounds individually before subtraction.
+    // 020ACF08 asks whether the line crosses the way from `point`.
     bool crosses(Vector3 point, Vector3 step) const {
-        auto cross = [](Vector3 a, Vector3 b) {
-            return fixedProduct(a.x, b.z) - fixedProduct(a.z, b.x);
-        };
-        const Vector3 edge{end.x - start.x, 0, end.z - start.z};
-        const Vector3 offset{start.x - point.x, 0, start.z - point.z};
-        const int determinant = cross(edge, step);
-        if (!determinant) return false;
-        auto within = [determinant](int value) {
-            return value >= std::min(0, determinant) && value <= std::max(0, determinant);
-        };
-        return within(cross(step, offset)) && within(cross(edge, offset));
+        return linesCross(start, {end.x - start.x, 0, end.z - start.z}, point, step);
     }
 };
 

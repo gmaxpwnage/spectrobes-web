@@ -71,6 +71,7 @@ def compare_entry(arm, call, native):
         machine.reg_write(UC_ARM_REG_PC, pc + 4)
 
     hook = arm.hook_add(UC_HOOK_CODE, intercept, begin=0x020AA430, end=0x020AF124)
+    arm.ctl_flush_tb()  # Other tests have run parts of this code without the hook.
     for count, p in enumerate(entry_cases(), 1):
         next_step, registration = 0, []
         arm.mem_write(ctx, bytes(0x35C0))

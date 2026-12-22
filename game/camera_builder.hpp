@@ -80,6 +80,7 @@ class CameraBuilder {
     }
 
 public:
+    const auto& viewInverse() const { return inverseView; }
     // 0203C2F8. Columns are right, up, and the direction back to the eye.
     void lookAt(Vector3 eye, Vector3 up, Vector3 target) {
         const auto back = normalizedVector({eye.x-target.x, eye.y-target.y, eye.z-target.z});
@@ -112,17 +113,17 @@ public:
     }
 
     // 0203C97C. An off-center perspective frustum, used by the map.
-    void frustum(int top, int bottom, int left, int right, int nearZ, int farZ) {
+    void frustum(int top, int bottom, int left, int right, int nearZ, int farZ, int scale = one) {
         projection = {};
         projectionDirty = true;
         if (top == bottom || left == right || nearZ == farZ) return;
-        const auto x = ratio(one, right - left);
-        const auto y = ratio(one, top - bottom);
-        const auto z = ratio(one, nearZ - farZ);
+        const auto x = ratio(one, right - left) * scale / one;
+        const auto y = ratio(one, top - bottom) * scale / one;
+        const auto z = ratio(one, nearZ - farZ) * scale / one;
         projection[0][0] = multiply(2 * nearZ, x);
         projection[1][1] = multiply(2 * nearZ, y);
         projection[2] = {multiply(right + left, x), multiply(top + bottom, y),
-                         multiply(nearZ + farZ, z), -one};
+                         multiply(nearZ + farZ, z), -scale};
         projection[3][2] = multiply(roundFixed(2LL * nearZ * farZ), z);
     }
 

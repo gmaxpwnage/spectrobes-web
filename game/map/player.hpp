@@ -216,7 +216,9 @@ struct Player {
         const auto hit = mesh->probe(position);
         if (!hit) {
             const auto d = direction(heading);
-            const Vector3 step{fixedProduct(d.x, speed), 0, fixedProduct(d.z, speed)};
+            // 02039484 drops the fraction, unlike the rounded step of the walk itself.
+            auto part = [&](int v) { return int(int64_t(v) * speed >> 12); };
+            const Vector3 step{part(d.x), 0, part(d.z)};
             position = mesh->deflect(lastContact, lastPosition, step, position);
             if (const auto next = mesh->probe(position)) {
                 lastPosition = position;
@@ -281,7 +283,7 @@ struct Player {
         if (play) host.sound(sound);
         source = target;
         save.status = surface.destination;
-        save.counters.fill(0);
+        save.dug.fill(0);
         field.request = Exit::move;
         if (host.entryEvent() == 618) {
             source = 0x1218;

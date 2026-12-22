@@ -64,6 +64,9 @@ struct FieldHost : map_test::Host, MapHost, View {
     auto& player() { return input; }
     auto& dialogue() { return messages; }
     void drawObject(map::Scene::Actor) {}
+    void companions() {}
+    void moveWeather() {}
+    void bury(Bytes) {}
     void releaseObject(map::Scene::Actor) {}
     Vector3 up() { return {0, 4096, 0}; }
     int farZ() { return 256 * 4096; }
@@ -213,7 +216,7 @@ inline void testBattleRoutes() {
     step();
     assert(solo.combat.phase == Phase::loss);
     for (int i = 0; i < 30; ++i) step();
-    assert(solo.resultsView && solo.camera.radius < 60*4096);
+    assert(solo.resultsView && solo.camera.orbit.radius < 60*4096);
     for (int i = 0; i < 120+32; ++i) step();
     step();
     assert(host.destination == Target::map && host.cleanups == 1);
@@ -277,7 +280,7 @@ extern "C" void mapTask(int* p) {
     field.request = map::Exit(p[6]);
     field.scripted = p[7];
     t.pendingEvent = p[8];
-    t.blocked = p[9];
+    field.bossEvent = p[9];
     bool show = true;
     transition.music = -4;
     const auto started = t.tick(field, save, transition, show, host);

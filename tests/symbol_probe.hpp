@@ -20,6 +20,7 @@ struct Host {
         return (state >> 8) % limit;
     }
     unsigned frame() { return tick; }
+    void spokeTo(Vector3) {}
     unsigned pitchDegrees() { return pitch; }
     int sine(unsigned angle) { return int16_t(table.half(angle*4)); }
     int cosine(unsigned angle) { return int16_t(table.half(angle*4+2)); }
@@ -57,12 +58,13 @@ extern "C" bool runRoom(const uint8_t* file, unsigned size, unsigned entry,
         Host& symbols() { return symbolsHost; }
         Services& player() { return *this; }
         bool flag(unsigned id) { return id%3 == 1; }
+        void bury(spectrobes::Bytes) {}
     } services;
     auto& host = services.symbols();
     host.table = {trig,16384};
     Scene scene;
     Save save;
-    if (!scene.loadRoom({file,size},entry,{angles,258},save,services)) return false;
+    if (!scene.loadRoom({file,size},entry,{angles,258},save,services) || !scene.placeSymbols(save,host)) return false;
     out[0] = int(scene.player.actors->size());
     out[1] = int(scene.player.triggers.entries.size());
     out[2] = int(scene.encounters.spawns.size());

@@ -347,6 +347,7 @@ def replay_events(arm,call,native,overlay,offsets,localized,scripts,rom):
                 arm.mem_write(CTX+0xE50,pack('<I',0x7000))  # 020C6B4C slide speed
                 arm.mem_write(0x020D8F14,bytes(8))  # portrait jitter
                 arm.mem_write(SAVE,bytes(0x900))
+                arm.mem_write(SAVE+4,pack("<H",0xFFFE))  # 020C005C sets it before the script
                 arm.mem_write(SAVE+8,pack('<I',flags)*20)
                 arm.mem_write(SAVE+0x58,bytes([int(flags != 0)])*8)
                 arm.mem_write(SAVE+0x1504,bytes([2])*(80+35))

@@ -18,6 +18,9 @@ struct Host {
     void clearFirst() { mark(5); }
     void clearSecond() { mark(6); }
     void loadScript(int) { mark(7); }
+    void beginScript() {}
+    template <class Layout> void setWindow(const Layout&) {}
+    template <class Portraits> void drawEvent(bool, Portraits*) {}
     void closeWindows() {}
     void endScript(unsigned) {}
     void complete(unsigned) {}
@@ -104,6 +107,7 @@ extern "C" void fieldMessage(int* p, const uint8_t* timings) {
     m.light = p[3];
     m.topScreen = p[4];
     m.shade = p[5];
+    m.wantsShade = p[5];
     m.alpha = 12;
     m.keepShade = p[6];
     m.delay = p[7];

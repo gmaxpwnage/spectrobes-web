@@ -144,12 +144,10 @@ struct FieldUI {
     DigClock clock;
     Confirmation dialog;
     ToolPanel panel;
-    bool ready = false, locked = false, canFinish = false;
+    bool ready = false;
     bool notificationPending = false, notificationShown = false;
     uint16_t angle = 0;
     uint32_t displayControl = 0;
-    uint16_t toolState = 0, toolTimer = 0;
-    uint32_t dialogState = 0;
     std::array<uint16_t, 3> tools{};
     int highlightedSlot = -1;
 

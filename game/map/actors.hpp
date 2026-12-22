@@ -12,7 +12,8 @@ struct InteractionActor {
     uint16_t id = 0, target = 0xffff;
     bool removed = false;
     bool requested = false, pending = false;
-    uint16_t facing = 0, clip = 1, argument = 0;
+    uint16_t facing = 0, clip = 1;
+    uint16_t argument = 0; // +0x76, always 0: the game never picks another event
     bool hidden = false;
     Vector3 safe{}, destination{};
     uint16_t heading = 0, remaining = 0, finalFacing = 0;

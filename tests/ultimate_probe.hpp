@@ -201,7 +201,7 @@ extern "C" void ultimateSchedule(uint32_t* s) {
         unsigned priority(unsigned i) { return input[9+i]; }
         void draw(unsigned i) { push(0x969E8, i); }
         void flush() { push(0x19650); }
-        void prepareCamera() { push(0x17E0C); }
+        void applyLights() { push(0x17E0C); }
         void applyCamera() { push(0x19568); }
         bool active(unsigned i) { return input[6] & (1u << i); }
         void waitVBlank() { push(0x770C); }

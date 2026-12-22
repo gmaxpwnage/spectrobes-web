@@ -8,6 +8,8 @@ The browser runs ndsrecomp’s generated ARM9 and ARM7 code banks, interpreter, 
 
 The [reconstruction log](docs/decompilation.md) tracks recovered functions, ARM9 addresses, tests and outstanding work. Handwritten C++ in `game/` runs independently of the player. The web build currently uses portions of the excavation module alongside ndsrecomp. Run the native tests without a ROM or DS runtime using the commands in the log.
 
+The program in `app/` runs recovered scenes on their own in the browser, so far the logos, the title, walking and talking in the field, saving, and the picture book. It is not part of the deployed site. Build and open it with the commands under "Running the recovered code" in the log.
+
 ## Source and deployment
 
 The port targets [ndsrecomp commit 1071ea7](https://github.com/RetroPortingToolKit/ndsrecomp/tree/1071ea7286af3ebf04912fcbf1019307c07cc3b1) with Emscripten 4.0.23. The port directory contains the engine patch and cartridge-specific generation and packaging tools. Each push to main verifies the generated web assets and deploys the site directory to GitHub Pages through Actions. The workflow needs no ROM or build secret.

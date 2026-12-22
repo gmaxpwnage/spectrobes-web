@@ -11,7 +11,8 @@ class FieldProbe(c.Structure):
         ("positions", c.c_int * 9), ("flags", c.c_int * 3), ("digits", c.c_int * 6),
         ("background", c.c_ubyte * 16), ("released", c.c_int), ("releaseX", c.c_int),
         ("releaseY", c.c_int), ("dragX", c.c_int), ("dragY", c.c_int), ("tools", c.c_int * 3),
-        ("highlightedSlot", c.c_int), ("allowTool5", c.c_int), ("notified", c.c_int)]
+        ("highlightedSlot", c.c_int), ("allowTool5", c.c_int), ("notified", c.c_int),
+        ("level", c.c_int), ("experience", c.c_int), ("slid", c.c_int * 4)]
 
 
 def field_cases(scene, step, root, intro, mode):
@@ -71,7 +72,7 @@ class FieldMemory:
             arm.mem_write(obj + 8, bytes(4))
         arm.mem_write(self.objects[24] + 20, pack("<ii", -64 << 16, -64 << 16))
         arm.mem_write(0x02089BE8, pack("<HH", p.releaseX, p.releaseY))
-        p.dialogState, p.toolState, p.toolTimer = 123, 9, 8
+        p.dialogState, p.toolState, p.toolTimer = 1, 1, 8
         arm.mem_write(0x02084602, pack("<H", p.keys))
         arm.mem_write(0x02089BFC, pack("<HH", p.x, p.y))
         arm.mem_write(0x02089C10, pack("<I", p.control))

@@ -117,7 +117,7 @@ extern "C" int mapTest(int request, int mapId, int bits, int* out) {
     save.transition = 42;
     save.field = 41;
     save.progress.fill(40);
-    save.counters.fill(39);
+    save.dug.fill(39);
     save.objects.resize(2);
     const auto target = scene.frame(save, host, [&] { host.run(Pass::tasks); },
                                     [&] { host.run(Pass::field); },
@@ -137,7 +137,7 @@ extern "C" int mapTest(int request, int mapId, int bits, int* out) {
     for (auto& record : save.objects)
         for (auto value : record) *out++ = value;
     for (auto value : save.progress) *out++ = value;
-    for (auto value : save.counters) *out++ = value;
+    for (auto value : save.dug) *out++ = value;
     *out++ = int(host.passes);
     *out++ = int(scene.layers);
     *out++ = int(host.swap);

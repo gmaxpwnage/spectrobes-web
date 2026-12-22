@@ -4,6 +4,7 @@
 #include "scene_manager.hpp"
 #include <algorithm>
 #include <array>
+#include <functional>
 
 namespace spectrobes::ultimate {
 
@@ -130,7 +131,7 @@ struct FrameScheduler {
         host.draw(order[0]);
         host.draw(order[1]);
         host.flush();
-        host.prepareCamera();
+        host.applyLights();
         host.applyCamera();
         for (unsigned i = 2; i < 24; ++i)
             if (host.active(order[i])) host.draw(order[i]);
@@ -530,6 +531,8 @@ struct Playback {
     AnimationQueue queue{};
     uint32_t frame = 0;
     bool finished = false;
+    // A renderer receives each animation here, by model and channel.
+    std::function<bool(uint32_t, unsigned, std::vector<uint8_t>)> onBind{};
 
     static std::optional<Playback> open(Bytes overlay, unsigned sequence, Pack files, Audio& host) {
         auto stream = ModelStream::open(overlay, sequence);
@@ -550,10 +553,12 @@ struct Playback {
     bool preload(unsigned resource, unsigned) {
         return queue.submit(resource) && queue.run(archive);
     }
-    std::optional<uint16_t> bind(unsigned, unsigned, unsigned resource, bool) {
+    std::optional<uint16_t> bind(unsigned model, unsigned channel, unsigned resource, bool) {
         auto file = queue.take(resource);
         if (!file) return {};
-        return ClipBank{{file->data(), file->size()}}.length(0);
+        const auto length = ClipBank{{file->data(), file->size()}}.length(0);
+        if (onBind && !onBind(model, channel, std::move(*file))) return {};
+        return length;
     }
     void finishTask() { finished = true; }
     unsigned random(unsigned count) { return audio.random(count); }

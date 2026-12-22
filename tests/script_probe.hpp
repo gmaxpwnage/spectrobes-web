@@ -14,6 +14,10 @@ struct Services {
     Actor* attachment() { return linked ? &actor : nullptr; }
     void detach() { linked = false; }
     void sound(uint32_t group, uint32_t id) { bank = group; soundId = id; }
+    std::vector<uint32_t> numbers{};
+    size_t drawn = 0;
+    uint32_t random() { return drawn < numbers.size() ? numbers[drawn++] : 0; }
+    void heal(int value) { health = value; }
     uint32_t trace = 0;
     void record(uint32_t value) { trace = trace * 31 + value; }
     void audioControl(unsigned a, unsigned b) { record(a); record(b); }

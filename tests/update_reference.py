@@ -10,7 +10,7 @@ from unicorn.arm_const import (UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0,
 
 def scene_cases(scene, step):
     cases = [(0, 0, 0, 0, 0)]
-    local = [(0, 42)]
+    local = [(0, 42, 99)]
     if scene == 0:
         if step == 2:
             cases = product((0, 5, 7), (0, 1, 15), (0, 3), (99, 100), (0, 1))
@@ -19,17 +19,17 @@ def scene_cases(scene, step):
         elif step == 5:
             cases = product((0,), (0,), (0,), (94, 95, 99, 100), (0, 1))
         elif step in (6, 7):
-            threshold = 9 if step == 6 else 6
-            local.extend((step, threshold + delta) for delta in (-1, 0, 1))
+            local.extend((step, page, ticks) for page in range(11) for ticks in (0, 8, 9, 16, 17, 99))
         elif step == 8:
-            local.append((step, 0))
+            local.append((step, 0, 99))
     for case, root, intro, task in product(cases, range(2), range(2), local):
         mode, _, category, _, result = case
         for probe, tap in field_cases(scene, step, root, intro, mode):
             yield (*case, root, intro, *task, probe, tap)
         if scene == 0 and step in (1, 2) and not (root or mode or category or result):
             for probe, tap in toolbar_cases():
-                yield (*case, root, intro, *task, probe, tap)
+                # Only tools 3 and up keep the toolbar waiting.
+                yield (3 if probe.locked else mode, *case[1:], root, intro, *task, probe, tap)
 
 
 def compare_updates(arm, call, native):
@@ -38,13 +38,13 @@ def compare_updates(arm, call, native):
         0x1D64C, 0x1D9A8, 0x42140, 0x10A2C, 0x10A40,
         0x96EB4, 0x97E88, 0x9D9C0, 0xA1B64, 0xA1B08, 0xA0970,
         0x9F2C0, 0x9E768, 0x96F78, 0x9F218, 0x9F170,
-        0x9ED28, 0x96C24, "start", 0xA0634, 0xA0188, 0x9D384, 0x9D364, 0x9D34C,
+        0x9ED28, 0x96C24, "start", 0xA0634, 0xA0188, (0x2752C, 131), 0x9F808, 0x9D34C,
         0x96B34, 0x20054, 0xA7700, 0xA5B30, 0xA35E4,
         0xA2ED8, 0xAA54C, 0xA9CE0, 0xAA430, 0x200B8,
         0x2007C, 0x1CE48, 0x1CC70, 0x1CF04, 0x9F9C4, 0x10A88, 0x10AAC,
         0xA1738, (0x27584, 1), (0x27584, 3), (0x27584, 4), (0x2752C, 2),
         (0x2752C, 1), "stop", 0xA0CA4, (0x1D068, 112), (0x1D068, 78),
-        (0x1D068, 150), 0xA156C, 0xA185C, 0xA0E00, 0xA0D4C,
+        (0x1D068, 150), 0xA156C, 0xA185C, 0xA0E00, 0xA0D4C, (0x1D068, 196),
     ]
     ctx = 0x02100000
     field = FieldMemory(arm, ctx)
@@ -58,6 +58,21 @@ def compare_updates(arm, call, native):
     trace = (c.c_uint * 64)()
     observed = []
 
+    # Sprites of the title and the three rows, for the find and the summary.
+    title = [0x16A04]
+    find_rows = [title, [0x168F4, 0x168D4], [0x168F8, *range(0x168D8, 0x168EC, 4)], [0x168FC, 0x168EC, 0x168F0]]
+    summary_rows = [title, [0x168F4, 0x16894, 0x16898, *range(0x168A4, 0x168B8, 4)],
+                    [0x168F8, 0x1689C, *range(0x168B8, 0x168CC, 4)], [0x168FC, 0x168A0, 0x168CC]]
+    extra = [0x02144000 + 64 * i for i in range(20)]
+    for offset, sprite in zip([0x16A04, 0x16890, *range(0x16894, 0x168D4, 4)], extra):
+        arm.mem_write(ctx + offset, pack("<I", sprite))
+    save, experience, level = 0x02146000, 0x10EE, 0x16880
+    arm.mem_write(0x02089AF4, pack("<I", save))
+    moved = 0
+
+    def sprite_at(offset):
+        return unpack("<I", arm.mem_read(ctx + offset, 4))[0]
+
     def intercept(machine, pc, length, data):
         if pc == 0x020965B4:  # stage 8 tail-calls the stack pop via bx r12
             assert machine.reg_read(UC_ARM_REG_R12) == 0x02010A88
@@ -70,7 +85,7 @@ def compare_updates(arm, call, native):
             return
         target = (pc + 8 + instruction * 4) & 0xffffff
         if target in (0x957E0, 0x95824, 0x9586C, 0x9D86C, 0x9D734, 0x9D59C,
-                      0x9D3A4, 0xA065C, 0xA06A4, 0xA0ED0, 0x9F384, 0x9F478, 0xA028C,
+                      0x9D3A4, 0x9D364, 0x9D384, 0x9FBAC, 0x9FED4, 0x9F7D0, 0xA065C, 0xA06A4, 0xA0ED0, 0x9F384, 0x9F478, 0xA028C,
                       0xA02C4, 0xA05D8, 0xA0584, 0x9F57C, 0xA09C8, 0xA0C60, 0xA0C00):
             return
         if target in (0xA156C, 0xA185C):
@@ -96,9 +111,12 @@ def compare_updates(arm, call, native):
             arg = machine.reg_read(UC_ARM_REG_R2)
             observed.append((target, arg))
             if target == 0x1D068:
-                result = field.objects[15 + (112, 78, 150).index(arg)]
-                machine.mem_write(result + 38, bytes(1))
-        elif target not in (0x964B4, 0xA27D8, 0x10B48):
+                if arg == 196:  # the level-up sign
+                    result = extra[-1]
+                else:
+                    result = field.objects[15 + (112, 78, 150).index(arg)]
+                    machine.mem_write(result + 38, bytes(1))
+        elif target not in (0x275C8, 0x964B4, 0xA27D8, 0x10B48):
             observed.append(target)
         machine.reg_write(UC_ARM_REG_R0, result)
         machine.reg_write(UC_ARM_REG_PC, pc + 4)
@@ -110,9 +128,9 @@ def compare_updates(arm, call, native):
         for step in range(1, steps + 1):
             entry = unpack("<I", arm.mem_read(table + step * 4, 4))[0]
             for case in scene_cases(scene, step):
-                mode, status, category, percent, result, root, intro, task, counter, probe, tap = case
+                mode, status, category, percent, result, root, intro, task, counter, ticks, probe, tap = case
                 state = [intro, 1 + root, mode, status, category, percent, result,
-                         5, 99, counter, 0, root, intro, step, 0, task, root, tap] + [0]*11
+                         5, ticks, counter, 0, root, intro, step, 0, task, root, tap] + [0]*11
                 arm.mem_write(ctx + 0x16900, bytes(2))
                 field.reset(probe, count)
                 arm.mem_write(0x02089BD6, pack("<H", tap * 4 + probe.released * 8))
@@ -120,6 +138,13 @@ def compare_updates(arm, call, native):
                     arm.mem_write(sprite + 38, bytes([32 + i]))
                 for offset, fmt, value in zip(offsets, formats, state):
                     arm.mem_write(ctx + offset, pack(fmt, value))
+                rows = find_rows if step == 6 else summary_rows
+                for offset in sum(rows, []):
+                    arm.mem_write(sprite_at(offset) + 20, pack("<i", 316 << 16))
+                probe.experience = (0, 100, 1499, 1500, 5000, 59999, 60000)[count % 7]
+                probe.level = count % 3
+                arm.mem_write(save + experience, pack("<H", probe.experience))
+                arm.mem_write(ctx + level, pack("<H", probe.level))
                 observed.clear()
                 inputs = (c.c_uint * len(state))(*state)
                 call(entry, ctx)
@@ -139,9 +164,18 @@ def compare_updates(arm, call, native):
                 assert arm.mem_read(ctx + 0x16900, 2) == pack("<H", inputs[14])
                 assert inputs[15] == state[15]
                 assert [arm.mem_read(p + 38, 1)[0] for p in sprites] == inputs[18:]
+                assert arm.mem_read(ctx + level, 2) == pack("<H", probe.level), case
+                if scene == 0 and step in (6, 7):
+                    for offsets_in_row, pixels in zip(rows, probe.slid):
+                        for offset in offsets_in_row:
+                            x, = unpack("<i", arm.mem_read(sprite_at(offset) + 20, 4))
+                            # A new task has already put its own rows back.
+                            if inputs[15] == task or offset == title[0]:
+                                assert x == 316 - pixels << 16, (step, case, hex(offset), x >> 16)
+                    moved += any(probe.slid)
                 count += 1
     arm.hook_del(hook)
-    print(f"Matched {count} scene update paths")
+    print(f"Matched {count} scene update paths, {moved} with sliding result rows")
 
 
 def compare_awakening(arm, call, native):

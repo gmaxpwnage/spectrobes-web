@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../location.hpp"
+#include "../packed_list.hpp"
 #include "../party.hpp"
 #include <array>
 #include <vector>
@@ -36,7 +37,8 @@ struct Save {
     // Four-byte records at save+0x12E8, the list WakeUp picks from.
     struct Fossil {
         uint16_t id = 0;
-        uint8_t value = 0, flags = 0;
+        uint8_t value = 0; // Quality in percent.
+        uint8_t flags = 0; // See custom_part.hpp.
         bool blank() const { return !id && !value && !flags; }
     };
     struct SymbolState {
@@ -46,7 +48,9 @@ struct Save {
     Party party;
     std::array<uint8_t, 72> itemCounts{};  // save+0x1504
     std::array<Fossil, 99> fossils{};
+    std::array<uint32_t, 2> mineralsFound{}; // save+0x1544
     std::array<uint32_t, 2> unlocked{};    // save+0x154C, set by 02013AF4, then the inventory
+    uint16_t fossilsFound = 0;             // save+6, stops at 4
     Location location;
     bool surfaceFlag = false;
     uint16_t transferDelay = 0;
@@ -64,8 +68,11 @@ struct Save {
     };
     std::array<Vitals, 7> vitals{};
     uint16_t maxHp = 0;      // save+0x15FE, beside party.hp
-    uint8_t mark1578 = 0;    // save+0x1578, set to 55 by command 34; meaning unknown
-    std::array<uint32_t, 4> counters{};
+    std::array<uint8_t, 3> gear{}; // save+0x1574, see equipment_screen.hpp. The armor is party.equipment.
+    uint8_t ultimate = 0;          // save+0x1578, the item of the chosen Ultimate form. Command 34 sets the first one, 55.
+    std::array<uint32_t, 4> dug{};  // save+0x68, one bit for each entry of `objects` already dug up
+    uint16_t digs = 0;              // save+0x7E
+    uint16_t find = 0;              // save+0x10EC, see find_code.hpp
     std::vector<ObjectState> objects;
     Vector3 eye{}, focus{}, offset{};
     Encounter encounter;
@@ -82,34 +89,11 @@ struct Save {
     }
     void complete(unsigned id) { setFlag(id,true); }
 
-    // 020127E8 stores a fossil in the first blank record. 02012D80 assumes
-    // the list is packed: it strides forward by (99 - 1) / 16 records until
-    // it lands on a blank one, then walks back to the end of the packed
-    // run. Returns false when the list is full.
+    // 020127E8. Returns false when the list is full.
     bool addFossil(Fossil fossil) {
-        const int last = int(fossils.size()) - 1, stride = last >> 4;
-        int index = 0, step = 1;
-        for (;;) {
-            if (fossils[index].blank()) {
-                if (step > 0 && index == 0) break;
-                if (step > 0) step = -1;
-                if (--index < 0) {  // the original would read before the list
-                    index = 0;
-                    break;
-                }
-            } else if (step > 0) {
-                index += stride;
-                if (index > last) {
-                    index = last;
-                    step = -1;
-                }
-            } else {
-                if (index == last) return false;
-                ++index;
-                break;
-            }
-        }
-        fossils[index] = fossil;
+        const auto place = freePlace(fossils, [](const Fossil& f) { return f.blank(); });
+        if (!place) return false;
+        fossils[*place] = fossil;
         return true;
     }
 };
@@ -120,9 +104,40 @@ struct Field {
     Vector3 position{}, eye{}, focus{}, shopFocus{}, offset{};
     uint16_t heading = 0;
     bool scripted = false;
+    bool bossEvent = false;      // +0x48BA, see boss_figure.hpp
     bool statusChanged = false;  // +0x48BB, raised by 020ACACC after healing
     std::vector<ObjectState> objects;
 };
+
+// 020983C8. The first step when the map loads. Anyone who lost a battle wakes
+// up at home with full health. A won story battle sets its flag. After a boss
+// battle the figure on the map also has to collapse or vanish, and the next
+// story event waits for that.
+inline void returnFromBattle(Save& save, Field& field, bool won) {
+    const auto scene = save.location.scene;
+    if (!won && (scene == 4 || scene == 15 || scene == 16)) {
+        save.location.flags = 0x100;
+        save.location.position = {40960, 4505, -98304};
+        save.location.heading = 0;
+        save.location.enter(8);
+        save.party.hp = save.maxHp;
+        save.mapId = 0xFFFE;
+    }
+    struct Battle {
+        uint16_t event, flag;
+        bool boss;
+    };
+    static constexpr Battle battles[] = {
+        {157, 603, false}, {177, 604, false}, {191, 605, true}, {206, 606, true}, {218, 607, true},
+        {223, 608, true},  {251, 609, true},  {253, 610, true}, {602, 610, true}, {256, 611, true},
+    };
+    field.bossEvent = false;
+    for (const auto& battle : battles) {
+        if (battle.event != save.mapId) continue;
+        save.setFlag(battle.flag, true);
+        field.bossEvent = battle.boss;
+    }
+}
 
 // 02097CDC. Scripted encounters can replace the normal battle setup.
 // Unlisted maps still record their origin. Map 157 goes through a briefing.
@@ -211,7 +226,7 @@ private:
                 location.flags = 256;
                 save.status = 65;
                 save.display = 0x2200;
-                save.counters.fill(0);
+                save.dug.fill(0);
                 save.progress.fill(0);
                 save.field = save.encounter.origin = save.transition = 0;
                 return Target::fallback;

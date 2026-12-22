@@ -13,15 +13,15 @@ struct VoiceScene {
         delay, waitForTap, naming, switching, returning
     };
     enum class Action {
-        checkModes, configure, buildMeter, buildScreen, drawEntry,
+        checkModes, configure, loadListening, placeSprites, drawEntry,
         beginCapture, createIndicator, createCounter, uploadFirst, uploadSecond,
         createTimedPrompt, createHint, hintSound, switchSound, cancelSound,
-        stopCapture, createHoldPrompt, freeScreen, prepareReveal, loadModel,
-        setPose, startAnimation, setupEffects, setupCamera, setupLighting,
-        beginReveal, successSound, drawDissolve, resetDisplay, createResult,
-        loadResult, setupResult, startMusic, finishAnimation,
-        clearLayer, stopMusic, setStep, freeFirst, freeSecond, restoreSelection,
-        restoreCursor, createMarker, refreshMode
+        stopCapture, createHoldPrompt, freeScreen, createRecord, useFossil,
+        makeName, showRevealLaser, hideFossilPath, showSetup, hideSetup,
+        hideFossil, successSound, drawDissolve, resetDisplay, loadSpectrobe,
+        loadReveal, spectrobeAppears, startMusic, spectrobeStands,
+        clearLayer, stopMusic, setStep, freeFirst, freeSecond, hideMachine,
+        hideLaser, createMarker, refreshMode
     };
     using Mode = VoiceChallenge::Mode;
     using Input = Awakening::Input;
@@ -64,8 +64,8 @@ struct VoiceScene {
             if (frame == 6) {
                 modesUnlocked = run(Action::checkModes) != 0;
                 run(Action::configure);
-                run(Action::buildMeter);
-                run(Action::buildScreen);
+                run(Action::loadListening);
+                run(Action::placeSprites);
             }
             --frame;
             run(Action::drawEntry);
@@ -200,12 +200,12 @@ struct VoiceScene {
         indicatorHidden = true;
         subControl = 0x11510;
         beginDissolve(run);
-        run(Action::prepareReveal);
-        run(Action::loadModel);
-        run(Action::setPose);
-        run(Action::startAnimation);
-        run(Action::setupEffects);
-        run(Action::setupCamera);
+        run(Action::createRecord);
+        run(Action::useFossil);
+        run(Action::makeName);
+        run(Action::showRevealLaser);
+        run(Action::hideFossilPath);
+        run(Action::showSetup);
         run(Action::successSound);
     }
 
@@ -231,10 +231,10 @@ struct VoiceScene {
             }
             if (successes < 3) ++successes;
             phase = Phase::reveal;
-            run(Action::setupLighting);
-            run(Action::beginReveal);
-            run(Action::createResult);
-            run(Action::loadResult);
+            run(Action::hideSetup);
+            run(Action::hideFossil);
+            run(Action::loadSpectrobe);
+            run(Action::loadReveal);
             break;
         case Phase::reveal:
             brightness &= 0xc01f;
@@ -243,7 +243,7 @@ struct VoiceScene {
                 break;
             }
             brightness = 0x4000;
-            run(Action::setupResult);
+            run(Action::spectrobeAppears);
             phase = Phase::playing;
             run(Action::startMusic);
             ticks = 0;
@@ -251,7 +251,7 @@ struct VoiceScene {
         case Phase::playing:
             ++ticks;
             if (animationFinished) {
-                run(Action::finishAnimation);
+                run(Action::spectrobeStands);
                 phase = Phase::delay;
             }
             break;
@@ -284,9 +284,9 @@ struct VoiceScene {
         case Phase::returning:
             if (++ticks < 40 || !dissolve(true, run)) break;
             run(Action::resetDisplay);
-            run(Action::beginReveal);
-            run(Action::restoreSelection);
-            run(Action::restoreCursor);
+            run(Action::hideFossil);
+            run(Action::hideMachine);
+            run(Action::hideLaser);
             // The shared phase halfword now belongs to WakeUp step 1.
             phase = Phase(Awakening::Phase::restoring);
             nextStep = 1;

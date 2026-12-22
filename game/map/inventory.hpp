@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../custom_part.hpp"
 #include "transition.hpp"
 #include <array>
 #include <optional>
@@ -32,8 +33,8 @@ inline bool giveItem(Save& save, unsigned code, unsigned extra) {
     case 2: {
         // The upper four flag bits come from uninitialised stack in the
         // original. They are zero here.
-        const unsigned variant = extra & 3;
-        save.addFossil({uint16_t(id), 0, uint8_t((variant != 0) | ((variant - 1) & 3) << 2)});
+        const unsigned part = extra & 3;
+        save.addFossil({uint16_t(id), 0, CustomPart{part != 0, false, uint8_t(part - 1)}.flags()});
         return true;
     }
     case 3:

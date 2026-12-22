@@ -37,13 +37,13 @@ inline void testCombat() {
 extern "C" void battleView(int* p, const int16_t* table) {
     CameraRig rig(p[0]);
     Leader leader{{p[1], p[2], p[3]}, 5678, bool(p[4])};
-    rig.pitch = p[5];
-    rig.yaw = p[6];
-    rig.roll = p[7];
-    rig.radius = p[8];
+    rig.orbit.pitch = p[5];
+    rig.orbit.yaw = p[6];
+    rig.orbit.roll = p[7];
+    rig.orbit.radius = p[8];
     if (p[9]) rig.approachResults(p[0], leader);
     rig.update(leader, {nullptr, table});
-    for (int v : {int(rig.pitch), int(rig.yaw), int(rig.roll), rig.radius, leader.facing}) *p++ = v;
+    for (int v : {int(rig.orbit.pitch), int(rig.orbit.yaw), int(rig.orbit.roll), rig.orbit.radius, leader.facing}) *p++ = v;
     for (auto point : {rig.eye, rig.focus, rig.up}) {
         *p++ = point.x;
         *p++ = point.y;

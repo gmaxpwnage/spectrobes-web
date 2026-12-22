@@ -158,7 +158,16 @@ extern "C" int voiceTest(Probe* p, const int16_t* samples) {
 #else
 inline void testSession(bool cancel) {
     using Session = AwakeningSession;
-    Session session;
+    // Every clip lasts 121 frames, like the path of the fossil. A path shorter
+    // than the dissolve would leave the scene waiting. The Spectrobe has one
+    // clip for both poses.
+    static constexpr auto modelRecord = [] {
+        std::array<uint8_t, 200> record{};
+        record[0] = 9, record[16] = 5;
+        return record;
+    }();
+    Session session({[](uint16_t, int) { return std::optional<uint16_t>(121); },
+                     [](uint16_t) { return spectrobes::Bytes{modelRecord.data(), modelRecord.size()}; }});
     Session::Inventory records{};
     records[0] = {521, 7, 0};
     session.descriptor = 5 << 6;
@@ -167,27 +176,33 @@ inline void testSession(bool cancel) {
     VoiceSamples samples{};
     samples[2] = 6143;
     auto tick = [&](Session::Input input = {}) {
-        session.selectionAnimationFinished = session.voice.transition == 2;
-        session.voice.animationFinished = true;
         session.tick(input, records, samples, [](auto, unsigned = 0) { return 1; });
     };
-    tick();
-    tick();
+    // Both screens fade in before the scene takes any input.
+    int fade = 0;
+    while (!session.fade.ready && fade < 100) tick(), ++fade;
+    assert(session.fade.ready && (session.voice.brightness & 31) == 0 && fade > 30);
+    assert(session.screen.files.size() == 15 && session.voice.scrollRight == 32);
     tick({128, 120, true});
     tick({128, 96, false, true});
     assert(session.selection.phase == Awakening::Phase::confirming);
-    for (int i = 0; i < 100 && session.voice.phase != VoiceScene::Phase::ready; ++i) tick();
+    for (int i = 0; i < 300 && session.voice.phase != VoiceScene::Phase::ready; ++i) tick();
     assert(session.step == 2 && session.voice.record.id == 521);
+    // The camera has arrived, and the closed room has replaced the open one.
+    assert(!session.stage.part(MachinePart::cameraPath) && session.stage.part(MachinePart::room)->file == 0x49C);
+    assert(session.stage.fossil->file == 0x473);
     assert(session.voice.challenge.low == 15 && session.voice.challenge.duration == 60);
     if (cancel) {
         tick({230, 16, true});
         for (int i = 0; i < 125; ++i) tick();
         assert(session.step == 1 && session.selection.phase == Awakening::Phase::selecting);
         assert(session.voice.successes == 0);
+        assert(!session.stage.fossil && !session.stage.part(MachinePart::laser) && session.stage.part(MachinePart::tube));
     } else {
         tick({128, 170, true});
-        for (int i = 0; i < 600 && session.step == 2; ++i) tick();
+        for (int i = 0; i < 900 && session.step == 2; ++i) tick();
         assert(session.step == 3 && session.voice.nameIndex == 21 && session.voice.successes == 1);
+        assert(session.stage.spectrobe->file == 9 && session.stage.spectrobe->clips[0].track.loop);
         KeyboardTables keyboard{};
         keyboard.grid[1][0][0] = 200;
         auto service = [](auto) { return 1; };
@@ -199,6 +214,7 @@ inline void testSession(bool cancel) {
         assert(session.naming.saved[0] == 33 && session.naming.saved[1] == NameKeyboard::end);
         for (int i = 0; i < 50 && session.step == 3; ++i)
             session.tickNaming({}, keyboard, {}, service);
+        assert(!session.stage.spectrobe && !session.stage.part(MachinePart::room));
         for (int i = 0; i < 22; ++i) tick();
         assert(session.step == 1 && session.selection.phase == Awakening::Phase::selecting);
     }

@@ -140,6 +140,17 @@ struct ClipBank {
         if (!offset || !b.contains(offset, 6)) return {};
         return b.half(offset+4);
     }
+
+    // 02019BC0 and 02019DE8. A negative number selects a neutral pose that is
+    // built into the game, one frame long. With a number that the file does
+    // not have, the previous clip stays bound. So it does for a negative number
+    // in a visibility file, because the tag of that built-in pose is misspelled.
+    static constexpr uint16_t neutralLength = 1;
+    static constexpr uint32_t visibilityFile = 0x30415642; // "BVA0"
+    std::optional<uint16_t> selectedLength(int16_t clip) const {
+        if (clip >= 0) return length(unsigned(clip));
+        return count() && file.word(0) != visibilityFile ? std::optional(neutralLength) : std::nullopt;
+    }
 };
 
 } // namespace spectrobes

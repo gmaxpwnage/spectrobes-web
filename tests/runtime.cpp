@@ -33,8 +33,153 @@
 #include "lineup_probe.hpp"
 #include "field_probe.hpp"
 #include "ultimate_probe.hpp"
+#include "ultimate_view_probe.hpp"
+#include "joint_probe.hpp"
+#include "render_probe.hpp"
+#include "texture_probe.hpp"
+#include "awakening_models_probe.hpp"
+#include "awakening_screen_probe.hpp"
+#include "boss_probe.hpp"
+#include "result_probe.hpp"
+#include "incubator_probe.hpp"
+#include "walker_probe.hpp"
+#include "shop_probe.hpp"
+#include "ring_menu_probe.hpp"
+#include "team_selection_probe.hpp"
+#include "course_score_probe.hpp"
+#include "picture_book_probe.hpp"
+#include "picture_viewer_probe.hpp"
+#include "communication_menu_probe.hpp"
+#include "host_list_probe.hpp"
+#include "guest_room_probe.hpp"
+#include "host_room_probe.hpp"
+#include "rules_room_probe.hpp"
+#include "duel_setup_probe.hpp"
+#include "tournament_bracket_probe.hpp"
+#include "tournament_link_probe.hpp"
+#include "tournament_organiser_probe.hpp"
+#include "tournament_spectator_probe.hpp"
+#include "tournament_return_probe.hpp"
+#include "script_stack_probe.hpp"
+#include "wifi_scene_probe.hpp"
+#include "wifi_progress_probe.hpp"
+#include "wifi_lists_probe.hpp"
+#include "wifi_gifts_probe.hpp"
+#include "wifi_session_probe.hpp"
+#include "wifi_system_probe.hpp"
+#include "status_display_probe.hpp"
+#include "gear_probe.hpp"
+#include "controls_probe.hpp"
+#include "opening_probe.hpp"
+#include "effect_updates_probe.hpp"
+#include "species_probe.hpp"
+#include "battle_parts_probe.hpp"
+#include "tournament_intermission_probe.hpp"
+#include "tournament_standings_probe.hpp"
+#include "trade_menu_probe.hpp"
+#include "trade_list_probe.hpp"
+#include "trade_offers_probe.hpp"
+#include "trade_scene_probe.hpp"
+#include "backup_scene_probe.hpp"
+#include "trade_pair.hpp"
+#include "item_screen_probe.hpp"
+#include "spectrobe_list_probe.hpp"
+#include "equipment_screen_probe.hpp"
+#include "moving_probe.hpp"
+#include "room_probe.hpp"
+#include "evolution_probe.hpp"
+#include "lab_menu_probe.hpp"
+#include "mobile_status_probe.hpp"
+#include "cube_list_probe.hpp"
+#include "language_screen_probe.hpp"
+#include "card_probe.hpp"
+#include "story_probe.hpp"
+#include "launcher_probe.hpp"
+#include "launcher_resources_probe.hpp"
+#include "wifi_connection_probe.hpp"
+#include "wifi_transfer_probe.hpp"
+#include "wifi_directory_probe.hpp"
+#include "staff_probe.hpp"
+#include "credits_flight_probe.hpp"
+#include "credits_models_probe.hpp"
+#include "card_scene_probe.hpp"
+#include "collection_probe.hpp"
+#include "list_probe.hpp"
+#include "scene_camera_probe.hpp"
+#include "search_probe.hpp"
+#include "tool_probe.hpp"
 #include "followup_probe.hpp"
 #include "animation_probe.hpp"
+#include "wireless_error_probe.hpp"
+#include "model_viewer_probe.hpp"
+#include "planet_selection_probe.hpp"
+#include "course_team_probe.hpp"
+#include "team_display_probe.hpp"
+#include "team_list_probe.hpp"
+#include "page_sprites_probe.hpp"
+#include "roster_sprites_probe.hpp"
+#include "result_sprites_probe.hpp"
+#include "score_sprites_probe.hpp"
+#include "shop_pictures_probe.hpp"
+#include "book_pictures_probe.hpp"
+#include "dialogue_box_probe.hpp"
+#include "partner_probe.hpp"
+#include "scenery_probe.hpp"
+#include "text_sparks_probe.hpp"
+#include "arrival_probe.hpp"
+#include "buried_probe.hpp"
+#include "game_search_probe.hpp"
+#include "menu_pictures_probe.hpp"
+#include "save_summary_probe.hpp"
+#include "card_pictures_probe.hpp"
+#include "cube_pictures_probe.hpp"
+#include "lab_menu_pictures_probe.hpp"
+#include "fossil_pictures_probe.hpp"
+#include "name_pictures_probe.hpp"
+#include "cleaning_pictures_probe.hpp"
+#include "cleaning_effects_probe.hpp"
+#include "alignment_pictures_probe.hpp"
+#include "room_pictures_probe.hpp"
+#include "partner_panel_probe.hpp"
+#include "ring_pictures_probe.hpp"
+#include "shop_rooms_probe.hpp"
+#include "item_pictures_probe.hpp"
+#include "spectrobe_list_pictures_probe.hpp"
+#include "equipment_pictures_probe.hpp"
+#include "tournament_pictures_probe.hpp"
+#include "trade_pictures_probe.hpp"
+#include "book_scene_probe.hpp"
+#include "model_scene_probe.hpp"
+#include "planet_bodies_probe.hpp"
+#include "touch_input_probe.hpp"
+#include "billboards_probe.hpp"
+#include "storage_order_probe.hpp"
+#include "text_window_probe.hpp"
+#include "field_sprites_probe.hpp"
+#include "save_file_probe.hpp"
+#include "incubator_details_probe.hpp"
+#include "credits_pictures_probe.hpp"
+#include "duel_result_probe.hpp"
+#include "trade_menu_pictures_probe.hpp"
+#include "link_scroll_pictures_probe.hpp"
+#include "wireless_menu_models_probe.hpp"
+#include "mobile_pictures_probe.hpp"
+#include "new_game_probe.hpp"
+#include "weather_probe.hpp"
+#include "mineral_pictures_probe.hpp"
+#include "moving_pictures_probe.hpp"
+#include "panel_pictures_probe.hpp"
+#include "status_windows_probe.hpp"
+#include "font_probe.hpp"
+#include "sprite_list_probe.hpp"
+#include "transfer_probe.hpp"
+#include "tile_probe.hpp"
+#include "display_probe.hpp"
+#include "web_upload_probe.hpp"
+#include "planet_screen_probe.hpp"
+#include "planet_text_probe.hpp"
+#include "material_fields_probe.hpp"
+#include "map_shade_probe.hpp"
 #include <cassert>
 #include <cstring>
 
@@ -81,6 +226,7 @@ struct FieldProbe {
     excavation::BackgroundTransform background;
     int released, releaseX, releaseY, dragX, dragY, tools[3], highlightedSlot;
     int allowTool5, notified;
+    int level, experience, slid[4];
 };
 
 extern "C" int updateTest(int scene, unsigned step, unsigned* state, unsigned* trace,
@@ -91,14 +237,16 @@ extern "C" int updateTest(int scene, unsigned step, unsigned* state, unsigned* t
     s.done = frame.wakeOrNameDone = state[0];
     s.resumeStep = state[1];
     s.activeTool = state[2];
-    s.status = state[3];
-    s.category = state[4];
-    s.percent = state[5];
-    s.result = state[6];
-    s.selection = state[7];
-    s.timer = state[8];
-    s.counter = state[9];
-    s.toolValue = state[10];
+    s.damage.damage = state[3];
+    s.lastTool = state[4];
+    s.cleaning.percent = state[5];
+    s.mineral = state[6];
+    s.pressure.value = int16_t(state[7]);
+    s.result.ticks = state[8];
+    s.result.page = state[9];
+    s.result.level = p->level;
+    s.result.experience = p->experience;
+    s.breath = state[10];
     s.step = step;
     s.resultActive = state[14];
     s.resultTask = ScratchState::ResultTask(state[15]);
@@ -113,17 +261,21 @@ extern "C" int updateTest(int scene, unsigned step, unsigned* state, unsigned* t
     ui.panel.remaining.fill(1);
     ui.panel.remaining[5] = p->allowTool5;
     ui.notificationPending = p->notified;
-    ui.canFinish = p->canFinish;
-    ui.locked = p->locked;
+    s.cleaning.canFinish = p->canFinish;
+    if (p->locked) {
+        s.tools.sweeper.phase = Sweeper::Phase::sweeping;
+        s.tools.solvent.wet = s.tools.blower.active = 1;
+        s.tools.charge.phase = Charge::Phase::spinning;
+        s.tools.repair.working = true;
+    }
     ui.dialog.choice = p->choice;
     ui.panel.phase = ToolPanel::Phase(p->phase);
     ui.panel.ticks = p->ticks;
     ui.panel.cursor = p->cursor;
     ui.angle = p->angle;
     ui.displayControl = p->control;
-    ui.dialogState = p->dialogState;
-    ui.toolState = p->toolState;
-    ui.toolTimer = p->toolTimer;
+    s.tools.use = {bool(p->dialogState), bool(p->toolState)};
+    s.tools.vacuum.heldTicks = p->toolTimer;
     ui.clock = {true, uint16_t(p->minutes), uint16_t(p->seconds), uint16_t(p->fraction)};
     for (unsigned i = 0; i < 9; ++i) ui.panel.positions[i] = i * 65536;
     for (unsigned i = 0; i < 3; ++i) ui.dialog.spriteFlags[i] = 64 + i;
@@ -146,7 +298,7 @@ extern "C" int updateTest(int scene, unsigned step, unsigned* state, unsigned* t
     state[2] = s.activeTool;
     p->highlightedSlot = ui.highlightedSlot;
     p->notified = ui.notificationShown;
-    p->locked = ui.locked;
+    p->locked = s.tools.busy(s.activeTool);
     p->choice = ui.dialog.choice;
     p->dragX = ui.panel.dragX;
     p->dragY = ui.panel.dragY;
@@ -156,18 +308,20 @@ extern "C" int updateTest(int scene, unsigned step, unsigned* state, unsigned* t
     p->cursor = ui.panel.cursor;
     p->angle = ui.angle;
     p->control = ui.displayControl;
-    p->dialogState = ui.dialogState;
-    p->toolState = ui.toolState;
-    p->toolTimer = ui.toolTimer;
+    p->dialogState = s.tools.use.armed;
+    p->toolState = s.tools.use.sounding;
+    p->toolTimer = s.tools.vacuum.heldTicks;
     p->minutes = ui.clock.minutes;
     p->seconds = ui.clock.seconds;
     p->fraction = ui.clock.fraction;
     for (unsigned i = 0; i < 9; ++i) p->positions[i] = ui.panel.positions[i];
     for (unsigned i = 0; i < 3; ++i) p->flags[i] = ui.dialog.spriteFlags[i];
-    state[7] = s.selection;
-    state[8] = s.timer;
-    state[9] = s.counter;
-    state[10] = s.toolValue;
+    state[7] = s.pressure.value;
+    state[8] = s.result.ticks;
+    state[9] = s.result.page;
+    p->level = s.result.level;
+    for (unsigned i = 0; i < 4; ++i) p->slid[i] = s.result.slid[i];
+    state[10] = s.breath;
     state[13] = s.step;
     state[14] = s.resultActive;
     state[15] = unsigned(s.resultTask);
@@ -279,7 +433,154 @@ int main() {
     script_test::testScript();
     encounter_test::testPrograms();
     ultimate_test::testUltimate();
+    ultimate_test::testView();
+    joint_test::testJoints();
+    render_test::testRender();
+    texture_test::testTextures();
+    scene_camera_test::testSceneCamera();
+    testListCarousel();
+    search_test::testSearch();
+    awakening_models_test::testAwakeningModels();
+    awakening_screen_test::testAwakeningScreens();
+    collection_test::testCollection();
+    boss_test::testBoss();
+    result_test::testResult();
+    incubator_test::testIncubator();
+    incubator_test::testMineralTray();
+    walker_test::testWalker();
+    shop_test::testShop();
+    ring_menu_test::testRingMenu();
+    team_selection_test::testTeamSelection();
+    course_score_test::testCourseScore();
+    picture_book_test::testPictureBook();
+    picture_viewer_test::testPictureViewer();
+    communication_menu_test::testCommunicationMenu();
+    host_list_test::testHostList();
+    guest_room_test::testGuestRoom();
+    host_room_test::testHostRoom();
+    rules_room_test::testRulesRoom();
+    duel_setup_test::testDuelSetup();
+    tournament_bracket_test::testTournamentBracket();
+    tournament_link_test::testTournamentLink();
+    tournament_organiser_test::testTournamentOrganiser();
+    tournament_spectator_test::testTournamentSpectator();
+    tournament_return_test::testTournamentReturn();
+    script_stack_test::testScriptStack();
+    wifi_scene_test::testWifiScene();
+    wifi_progress_test::testWifiProgress();
+    wifi_lists_test::testWifiLists();
+    wifi_gifts_test::testWifiGifts();
+    wifi_session_test::testWifiSession();
+    wifi_system_test::testWifiSystem();
+    status_display_test::testStatusDisplay();
+    gear_test::testGear();
+    controls_test::testControls();
+    opening_test::testOpening();
+    effect_updates_test::testEffectUpdates();
+    species_test::testSpecies();
+    battle_parts_test::testBattleParts();
+    intermission_test::testIntermission();
+    standings_test::testStandings();
+    trade_menu_test::testTradeMenu();
+    trade_list_test::testTradeList();
+    trade_offers_test::testTradeOffers();
+    trade_scene_test::testTradeScene();
+    backup_scene_test::testBackupScene();
+    trade_scene_test::testTradePair();
+    item_screen_test::testItemScreen();
+    spectrobe_list_test::testSpectrobeList();
+    equipment_screen_test::testEquipmentScreen();
+    moving_test::testMoving();
+    room_test::testRoom();
+    evolution_test::testEvolution();
+    lab_menu_test::testLabMenu();
+    mobile_status_test::testMobileStatus();
+    cube_list_test::testCubeList();
+    language_test::testLanguageScreen();
+    card_test::testCards();
+    story_test::testStory();
+    launcher_test::testLauncher();
+    launcher_resource_test::testResources();
+    wifi_test::testWifi();
+    transfer_wifi_test::testWifiTransfer();
+    wifi_directory_test::testDirectory();
+    staff_test::testStaffRoll();
+    credits_flight_test::testCreditsFlight();
+    credits_models_test::testModelLoading();
+    card_scene_test::testCardScene();
+    tool_test::testTools();
     animation_test::testTrack();
+    wireless_error_test::testWirelessError();
+    wireless_error_test::testFontViewer();
+    model_viewer_test::testModelViewer();
+    model_viewer_test::testModelLineup();
+    planet_selection_test::testPlanetSelection();
+    course_team_test::testCourseTeam();
+    team_display_test::testTeamDisplay();
+    team_list_test::testTeamList();
+    page_sprites_test::testPageSprites();
+    roster_sprites_test::testRosterSprites();
+    result_sprites_test::testResultSprites();
+    score_sprites_test::testScoreSprites();
+    shop_pictures_test::testShopPictures();
+    book_pictures_test::testBookPictures();
+    dialogue_box_test::testDialogueBox();
+    partner_test::testPartner();
+    scenery_test::testScenery();
+    weather_test::testWeather();
+    new_game_test::testNewGame();
+    card_pictures_test::testCardPictures();
+    mobile_pictures_test::testMobilePictures();
+    cube_pictures_test::testCubePictures();
+    lab_menu_pictures_test::testLabMenuPictures();
+    fossil_pictures_test::testFossilPictures();
+    name_pictures_test::testNamePictures();
+    cleaning_pictures_test::testCleaningPictures();
+    cleaning_effects_test::testCleaningEffects();
+    alignment_pictures_test::testAlignmentPictures();
+    room_pictures_test::testRoomPictures();
+    partner_panel_test::testPartnerPanel();
+    ring_pictures_test::testRingPictures();
+    shop_rooms_test::testShopRooms();
+    item_pictures_test::testItemPictures();
+    spectrobe_list_pictures_test::testSpectrobeListPictures();
+    equipment_pictures_test::testEquipmentPictures();
+    tournament_pictures_test::testTournamentPictures();
+    trade_pictures_test::testTradePictures();
+    book_scene_test::testBookScene();
+    model_scene_test::testModelScene();
+    planet_bodies_test::testPlanetBodies();
+    touch_input_test::testTouchInput();
+    billboards_test::testBillboards();
+    storage_order_test::testStorageOrder();
+    text_window_test::testTextWindow();
+    field_sprites_test::testFieldSprites();
+    save_file_test::testSaveFile();
+    incubator_details_test::testIncubatorDetails();
+    credits_pictures_test::testCreditsPictures();
+    duel_result_test::testDuelResult();
+    trade_menu_pictures_test::testPictures();
+    link_scroll_pictures_test::testScrollPictures();
+    menu_pictures_test::testMenuPictures();
+    save_summary_test::testSaveSummary();
+    game_search_test::testGameSearch();
+    buried_test::testBuried();
+    arrival_test::testArrival();
+    text_sparks_test::testTextSparks();
+    mineral_pictures_test::testMineralPictures();
+    moving_pictures_test::testMovingPictures();
+    panel_pictures_test::testPanelPictures();
+    status_windows_test::testWindows();
+    font_test::testFont();
+    sprite_list_test::testSpriteList();
+    transfer_test::testTransfers();
+    tile_test::testTiles();
+    display_test::testDisplay();
+    web_upload_test::testWebUpload();
+    planet_screen_test::testPlanetScreen();
+    planet_text_test::testPlanetText();
+    material_fields_test::testFields();
+    map_shade_test::testMapShade();
     contact_test::testContacts();
     combat_test::testCombat();
     replay_test::replayTitle(false);
@@ -296,24 +597,40 @@ int main() {
     voice_test::testVoice();
     testToolPanel();
     excavation::SceneUpdate frame;
-    frame.scratch.percent = 100;
-    frame.scratch.selection = 4;
+    frame.scratch.cleaning.percent = 100;
+    frame.scratch.pressure.value = 4;
     bool finished = false;
     frame.tick(excavation::Handler::digging, [&](excavation::Operation op) {
-        if (op == excavation::Operation::finishNormal) finished = true;
+        if (op == excavation::Operation::announcePerfect) finished = true;
         return 0u;
     });
-    assert(finished && frame.scratch.selection == 0);
+    assert(finished && frame.scratch.pressure.value == 0);
     using excavation::Operation;
+    int stored = 0, levels = 0;
     auto advance = [&](Operation op) {
-        if (op == Operation::stage6) frame.scratch.counter = 9;
-        if (op == Operation::stage7) frame.scratch.counter = 6;
+        stored += op == Operation::storeFind;
+        levels += op == Operation::levelUp;
         return 0u;
     };
+    auto showUntil = [&](excavation::Handler handler, auto done) {
+        for (int ticks = 0; !done(); ++ticks) {
+            assert(ticks < 200);
+            frame.tick(handler, advance);
+        }
+    };
+    auto& result = frame.scratch.result;
+    result.experience = 1495;
     assert(frame.scratch.step == 6);
+    showUntil(excavation::Handler::scratch6, [&] { return result.page == 5 && !result.ticks; });
     frame.tick(excavation::Handler::scratch6, advance);
-    assert(frame.scratch.step == 7 && frame.scratch.counter == 2);
-    frame.tick(excavation::Handler::scratch7, advance);
+    assert(result.page == 5 && result.slid == (std::array<int, 4>{288, 288, 288, 288}));
+    frame.scratch.ui.input.tapped = true;
+    frame.tick(excavation::Handler::scratch6, advance);
+    frame.scratch.ui.input.tapped = false;
+    showUntil(excavation::Handler::scratch6, [&] { return frame.scratch.step == 7; });
+    assert(result.page == 2 && !stored && result.slid[1] == 0);
+    showUntil(excavation::Handler::scratch7, [&] { return result.page == 6; });
+    assert(stored == 1 && levels == 1 && result.level == 1 && result.experience >= 1500);
     assert(frame.scratch.resultTask == excavation::ScratchState::ResultTask::acknowledge);
     frame.scratch.ui.input.tapped = true;
     frame.tick(excavation::Handler::scratch7, advance);

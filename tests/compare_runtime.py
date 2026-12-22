@@ -14,6 +14,7 @@ from lifecycle_reference import compare_lifecycle, compare_teardown
 from options_reference import compare_meter, compare_slider, replay_options
 from grid_reference import compare_grids, compare_capture
 from backup_reference import compare_backup
+from backup_scene_reference import compare_backup_scene
 from movie_reference import compare_movies
 from map_reference import compare_map
 from message_reference import compare_messages, compare_wipe
@@ -33,6 +34,160 @@ from contact_reference import compare_contacts, compare_reactions, compare_impac
 from unit_reference import compare_motion, compare_unit_scripts
 from ultimate_reference import compare_ultimate
 from cast_reference import compare_cast
+from ultimate_view_reference import compare_director, compare_ultimate_view
+from joint_reference import compare_joints
+from render_reference import compare_render
+from texture_reference import compare_textures
+from awakening_models_reference import compare_awakening_models, compare_awakening_stage
+from awakening_screen_reference import compare_awakening_screens
+from boss_reference import compare_boss, compare_rolling_floor
+from collection_reference import compare_awakened_records, compare_collection
+from list_reference import compare_lists
+from scene_camera_reference import (compare_moving_cameras, compare_page_scroll, compare_scene_cameras,
+                                    compare_viewer_camera)
+from incubator_reference import compare_incubator, compare_mineral_tray
+from result_reference import compare_battle_results
+from walker_reference import compare_walkers
+from shop_reference import compare_money_counter, compare_shops
+from ring_menu_reference import compare_custom_parts, compare_ring_menus
+from team_selection_reference import compare_team_selection
+from course_score_reference import compare_course_scores
+from picture_book_reference import compare_picture_book
+from communication_menu_reference import compare_communication_menu
+from host_list_reference import compare_host_list
+from guest_room_reference import compare_guest_room
+from host_room_reference import compare_host_room
+from rules_room_reference import compare_rules_room
+from duel_setup_reference import compare_duel_setup
+from tournament_bracket_reference import compare_tournament_bracket
+from tournament_link_reference import compare_tournament_link
+from tournament_organiser_reference import compare_tournament_organiser
+from tournament_return_reference import compare_tournament_return
+from script_stack_reference import compare_script_stack
+from wifi_scene_reference import compare_wifi_scene
+from wifi_progress_reference import compare_wifi_progress
+from wifi_lists_reference import compare_wifi_lists
+from wifi_gifts_reference import compare_wifi_gifts
+from wifi_session_reference import compare_wifi_session
+from wifi_system_reference import compare_wifi_films, compare_wifi_system
+from status_display_reference import compare_status_display, compare_status_layout
+from gear_reference import compare_battle_gear
+from controls_reference import compare_battle_control_layout, compare_battle_controls
+from opening_reference import compare_battle_opening
+from effect_updates_reference import compare_effect_updates
+from species_reference import compare_species_updates
+from battle_parts_reference import compare_battle_parts
+from tournament_spectator_reference import compare_tournament_spectator
+from tournament_intermission_reference import compare_intermission, replay_intermission
+from tournament_standings_reference import compare_standings
+from trade_menu_reference import compare_trade_menu
+from trade_list_reference import compare_trade_list
+from trade_offers_reference import compare_trade_offers, compare_trade_exchange
+from trade_scene_reference import compare_trade_scene
+from picture_viewer_reference import compare_picture_viewer
+from wireless_error_reference import compare_font_viewer, compare_wireless_error
+from course_team_reference import compare_course_team
+from team_list_reference import compare_team_list
+from page_sprites_reference import compare_page_sprites
+from result_sprites_reference import compare_result_sprites
+from book_pictures_reference import compare_book_pictures
+from mineral_pictures_reference import compare_mineral_pictures
+from moving_pictures_reference import compare_moving_pictures
+from panel_pictures_reference import compare_panel_pictures
+from dialogue_box_reference import compare_dialogue_box
+from partner_reference import compare_partner
+from scenery_reference import compare_scenery
+from weather_reference import compare_weather
+from new_game_reference import compare_new_game, compare_power_on
+from card_pictures_reference import compare_card_pictures
+from mobile_pictures_reference import compare_mobile_pictures
+from cube_pictures_reference import compare_cube_pictures
+from lab_menu_pictures_reference import compare_lab_menu_pictures
+from fossil_pictures_reference import compare_fossil_pictures
+from name_pictures_reference import compare_name_pictures
+from cleaning_pictures_reference import compare_cleaning_pictures
+from cleaning_effects_reference import compare_cleaning_effects
+from alignment_pictures_reference import compare_alignment_pictures
+from room_pictures_reference import compare_room_pictures
+from partner_panel_reference import compare_partner_panel
+from ring_pictures_reference import compare_ring_pictures
+from shop_rooms_reference import compare_shop_rooms
+from item_pictures_reference import compare_item_list, compare_item_pictures
+from spectrobe_list_pictures_reference import compare_spectrobe_list_pictures, compare_spectrobe_list_sprites
+from equipment_pictures_reference import compare_equipment_pictures, compare_equipment_sprites
+from tournament_pictures_reference import compare_tournament_pictures, compare_tournament_screens
+from trade_list_pictures_reference import compare_trade_list_pictures
+from credits_pictures_reference import compare_credits_backdrop, compare_credits_names
+from incubator_details_reference import compare_incubator_details
+from save_file_reference import compare_save_file, compare_save_blocks
+from field_sprites_reference import compare_field_sprites
+from text_window_reference import compare_text_window
+from storage_order_reference import compare_storage_order
+from billboards_reference import compare_billboards
+from touch_input_reference import compare_touch_input
+from planet_bodies_reference import compare_planet_bodies
+from model_scene_reference import compare_model_scene
+from book_scene_reference import compare_book_scene
+from logo_scene_reference import compare_logo_scene
+from backup_screen_reference import compare_backup_screen
+from map_scene_reference import compare_field, compare_field_rooms
+from planet_scene_reference import compare_planet_scene
+from title_scene_reference import compare_title_scene
+from trade_pictures_reference import compare_trade_pictures, compare_trade_sprites
+from duel_result_reference import compare_duel_prize, compare_duel_result, compare_duel_result_link
+from trade_menu_pictures_reference import compare_trade_menu_pictures, compare_nearby_rows
+from link_scroll_pictures_reference import compare_link_scroll_pictures
+from wireless_menu_models_reference import compare_wireless_menu_models
+from menu_pictures_reference import compare_menu_pictures
+from save_summary_reference import compare_save_summary
+from game_search_reference import compare_game_search
+from buried_reference import compare_buried
+from arrival_reference import compare_arrival
+from text_sparks_reference import compare_text_sparks
+from shop_pictures_reference import compare_shop_pictures
+from score_sprites_reference import compare_score_sprites
+from roster_sprites_reference import compare_roster_sprites, compare_status_placements
+from status_reference import compare_status, compare_status_windows
+from font_reference import compare_font
+from font_pack_reference import compare_font_pack
+from transfer_reference import compare_transfers
+from tile_reference import compare_tiles
+from display_reference import compare_display
+from sprite_list_reference import compare_sprite_list, compare_sprite_add, compare_sprite_draw, compare_windows
+from team_display_reference import compare_team_display, compare_viewer_loader
+from web_upload_reference import compare_web_upload, compare_web_form
+from wifi_connection_reference import compare_wifi_connection
+from wifi_transfer_reference import compare_wifi_transfer
+from wifi_directory_reference import compare_wifi_directory
+from planet_screen_reference import compare_planet_screen
+from planet_text_reference import compare_planet_text
+from material_fields_reference import compare_material_fields
+from map_shade_reference import compare_map_shade
+from model_viewer_reference import compare_model_lineup, compare_model_viewer
+from planet_selection_reference import compare_planet_selection
+from item_screen_reference import compare_item_screen
+from spectrobe_list_reference import compare_spectrobe_list
+from equipment_screen_reference import compare_equipment_screen
+from moving_reference import compare_moving
+from room_reference import compare_room
+from evolution_reference import compare_evolution
+from cube_list_reference import compare_cube_list
+from language_screen_reference import compare_language_screen
+from launcher_reference import compare_launcher, compare_launcher_display, compare_launcher_icons, compare_launcher_sequence
+from launcher_resources_reference import compare_launcher_resources
+from story_reference import compare_alignment_puzzle, compare_fossil_slides, compare_rotations
+from card_scene_reference import compare_card_scene
+from staff_reference import compare_staff_roll
+from credits_flight_reference import compare_credits_flight, compare_credits_particles, compare_credits_swing, \
+    compare_credits_nod, compare_credits_bob_and_path, compare_credits_speed, \
+    compare_credits_steer, compare_credits_scenes, compare_credits_camera, \
+    compare_credits_follow, compare_credits_setups, compare_credits_opening, compare_credits_draw
+from credits_models_reference import compare_credits_models, compare_credits_callbacks, compare_credits_frames
+from card_reference import compare_card_prizes, compare_card_reader
+from mobile_status_reference import compare_mobile_status
+from lab_menu_reference import compare_lab_menu, compare_mobile_menu
+from search_reference import compare_search
+from tool_reference import compare_finds, compare_gauges, compare_slabs, compare_tools
 from field_reference import compare_field_replay
 from lineup_reference import compare_lineups
 from input_reference import compare_input
@@ -270,6 +425,15 @@ transitions()
 scene_routes()
 compare_updates(arm, call, native)
 compare_awakening(arm, call, native)
+compare_gauges(arm, call, native)
+compare_tools(arm, call, native)
+compare_slabs(arm, call, native)
+compare_finds(arm, call, native)
+compare_awakening_models(arm, call, native)
+compare_awakening_stage(arm, call, native)
+compare_awakening_screens(arm, call, native)
+compare_collection(arm, call, native)
+compare_awakened_records(arm, call, native, rom)
 compare_voice(arm, call, native)
 compare_carousel(arm, call, native)
 compare_keyboard(arm, call, native)
@@ -283,6 +447,9 @@ for image in (rom.loadArm9().sections[0], rom.loadArm9Overlays()[6]):
     arm.mem_write(image.ramAddress, bytes(image.data))
 install_divider(arm)
 title_hits()
+compare_page_scroll(arm, call, native)
+compare_moving_cameras(arm, call, native)
+compare_lists(arm, call, native)
 compare_prompt(arm, call, native)
 compare_menu(arm, call, native)
 compare_intro(arm, call, native)
@@ -299,6 +466,52 @@ compare_grids(arm, call, native)
 compare_capture(arm, call, native)
 compare_backup(arm, call, native)
 compare_models(arm, call, native)
+compare_lab_menu(arm, call, native)
+compare_mobile_menu(arm, call, native)
+compare_mobile_status(arm, call, native)
+compare_cube_list(arm, call, native)
+compare_language_screen(arm, call, native)
+compare_card_reader(arm, call, native)
+compare_card_prizes(arm, call, native)
+compare_card_scene(arm, call, native)
+compare_staff_roll(arm, call, native, rom)
+compare_credits_flight(arm, call, native)
+compare_credits_particles(arm, call, native)
+compare_credits_swing(arm, call, native)
+compare_credits_nod(arm, call, native)
+compare_credits_bob_and_path(arm, call, native)
+compare_credits_speed(arm, call, native)
+compare_credits_steer(arm, call, native)
+compare_credits_scenes(arm, call, native)
+compare_credits_camera(arm, call, native)
+compare_credits_follow(arm, call, native)
+compare_credits_setups(arm, call, native)
+compare_credits_opening(arm, call, native)
+compare_credits_draw(arm, call, native)
+compare_credits_models(arm, call, native)
+compare_credits_callbacks(arm, call, native)
+compare_credits_frames(arm, call, native)
+compare_backup_scene(arm, call, native)
+
+arm = Uc(UC_ARCH_ARM, UC_MODE_ARM)
+arm.mem_map(0x02000000, 0x400000)
+for image in (rom.loadArm9().sections[0], rom.loadArm9Overlays()[0]):
+    arm.mem_write(image.ramAddress, bytes(image.data))
+install_divider(arm)
+compare_fossil_slides(arm, call, native)
+compare_rotations(arm, call, native)
+compare_alignment_puzzle(arm, call, native)
+
+arm = Uc(UC_ARCH_ARM, UC_MODE_ARM)
+arm.mem_map(0x02000000, 0x400000)
+for image in (rom.loadArm9().sections[0], rom.loadArm9Overlays()[10]):
+    arm.mem_write(image.ramAddress, bytes(image.data))
+install_divider(arm)
+compare_launcher(arm, call, native)
+compare_launcher_display(rom, native)
+compare_launcher_icons(rom, native)
+compare_launcher_sequence(rom, native)
+compare_launcher_resources(rom, native)
 
 # Opening, demo and in-game movies share the map overlay.
 arm = Uc(UC_ARCH_ARM, UC_MODE_ARM)
@@ -308,6 +521,9 @@ for image in (rom.loadArm9().sections[0], rom.loadArm9Overlays()[1]):
 install_divider(arm)
 compare_movies(arm, call, native, rom)
 compare_map(arm, call, native)
+compare_search(arm, call, native)
+compare_boss(arm, call, native)
+compare_rolling_floor(arm, call, native)
 compare_tasks(arm, call, native)
 compare_follow(arm, call, native)
 compare_player(arm, call, native)
@@ -318,6 +534,12 @@ compare_messages(arm, call, native, rom)
 compare_wipe(arm, call, native)
 compare_objects(arm, call, native)
 compare_briefing(arm, call, native)
+compare_map_shade(arm, call, native)
+compare_planet_selection(arm, call, native)
+compare_planet_screen(arm, call, native)
+compare_planet_text(arm, call, native)
+compare_font_pack(arm, call, native, rom)
+compare_material_fields(arm, call, native)
 
 # Overlay 4 replaces the map for combat.
 arm = Uc(UC_ARCH_ARM, UC_MODE_ARM)
@@ -365,7 +587,196 @@ compare_tracks(arm, call, native)
 
 arm = Uc(UC_ARCH_ARM, UC_MODE_ARM)
 arm.mem_map(0x02000000, 0x400000)
+for image in (rom.loadArm9().sections[0], rom.loadArm9Overlays()[8]):
+    arm.mem_write(image.ramAddress, bytes(image.data))
+compare_viewer_camera(arm, call, native)
+install_divider(arm)
+compare_battle_results(arm, call, native, rom)
+compare_team_selection(arm, call, native, rom)
+compare_roster_sprites(arm, call, native)
+compare_course_scores(arm, call, native)
+compare_model_viewer(arm, call, native)
+compare_model_lineup(arm, call, native)
+compare_team_display(arm, call, native, 8)
+compare_viewer_loader(arm, call, native)
+compare_result_sprites(rom, native)
+compare_score_sprites(rom, native)
+compare_shop_pictures(rom, native)
+compare_book_pictures(rom, native)
+compare_dialogue_box(rom, native)
+compare_partner(rom, native)
+compare_scenery(rom, native)
+compare_weather(rom, native)
+compare_new_game(rom, native)
+compare_power_on(rom, native)
+compare_card_pictures(rom, native)
+compare_mobile_pictures(rom, native)
+compare_cube_pictures(rom, native)
+compare_lab_menu_pictures(rom, native)
+compare_fossil_pictures(rom, native)
+compare_name_pictures(rom, native)
+compare_cleaning_pictures(rom, native)
+compare_cleaning_effects(rom, native)
+compare_alignment_pictures(rom, native)
+compare_room_pictures(rom, native)
+compare_partner_panel(rom, native)
+compare_ring_pictures(rom, native)
+compare_shop_rooms(rom, native)
+compare_item_pictures(rom, native)
+compare_spectrobe_list_sprites(rom, native)
+compare_spectrobe_list_pictures(rom, native)
+compare_equipment_sprites(rom, native)
+compare_equipment_pictures(rom, native)
+compare_tournament_screens(rom, native)
+compare_tournament_pictures(rom, native)
+compare_trade_sprites(rom, native)
+compare_trade_pictures(rom, native)
+compare_book_scene(rom, native)
+compare_logo_scene(rom, native)
+compare_title_scene(rom, native)
+compare_backup_screen(rom, native)
+compare_field(rom, native)
+compare_field_rooms(rom, native)
+compare_planet_scene(rom, native)
+compare_model_scene(rom, native)
+compare_planet_bodies(rom, native)
+compare_touch_input(rom, native)
+compare_billboards(rom, native)
+compare_storage_order(rom, native)
+compare_text_window(rom, native)
+compare_field_sprites(rom, native)
+compare_save_file(rom, native)
+compare_save_blocks(rom, native)
+compare_incubator_details(rom, native)
+compare_credits_backdrop(rom, native)
+compare_credits_names(rom, native)
+compare_trade_list_pictures(rom, native)
+compare_duel_result(rom, native)
+compare_duel_prize(rom, native)
+compare_duel_result_link(rom, native)
+compare_tournament_return(rom, native)
+compare_script_stack(rom, native)
+compare_wifi_scene(rom, native)
+compare_wifi_progress(rom, native)
+compare_wifi_lists(rom, native)
+compare_wifi_gifts(rom, native)
+compare_wifi_session(rom, native)
+compare_wifi_system(rom, native)
+compare_wifi_films(rom, native)
+compare_status_layout(rom, native)
+compare_status_display(rom, native)
+compare_battle_gear(rom, native)
+compare_battle_control_layout(rom, native)
+compare_battle_controls(rom, native)
+compare_battle_opening(rom, native)
+compare_effect_updates(rom, native)
+compare_species_updates(rom, native)
+compare_battle_parts(rom, native)
+compare_trade_menu_pictures(rom, native)
+compare_nearby_rows(rom, native)
+compare_link_scroll_pictures(rom, native)
+compare_wireless_menu_models(rom, native)
+compare_item_list(rom, native)
+compare_menu_pictures(rom, native)
+compare_save_summary(rom, native)
+compare_game_search(rom, native)
+compare_buried(rom, native)
+compare_arrival(rom, native)
+compare_text_sparks(rom, native)
+compare_mineral_pictures(rom, native)
+compare_moving_pictures(rom, native)
+compare_panel_pictures(rom, native)
+
+arm = Uc(UC_ARCH_ARM, UC_MODE_ARM)
+arm.mem_map(0x02000000, 0x400000)
+for image in (rom.loadArm9().sections[0], rom.loadArm9Overlays()[2]):
+    arm.mem_write(image.ramAddress, bytes(image.data))
+install_divider(arm)
+compare_incubator(arm, call, native, rom)
+compare_moving(arm, call, native, rom)
+compare_room(arm, call, native)
+compare_evolution(arm, call, native)
+compare_mineral_tray(arm, call, native)
+compare_walkers(arm, call, native)
+compare_ring_menus(arm, call, native)
+compare_custom_parts(arm, call, native)
+
+arm = Uc(UC_ARCH_ARM, UC_MODE_ARM)
+arm.mem_map(0x02000000, 0x400000)
+for image in (rom.loadArm9().sections[0], rom.loadArm9Overlays()[3]):
+    arm.mem_write(image.ramAddress, bytes(image.data))
+install_divider(arm)
+compare_shops(arm, call, native, rom)
+compare_money_counter(arm, call, native)
+compare_picture_book(arm, call, native, rom)
+compare_picture_viewer(arm, call, native)
+
+arm = Uc(UC_ARCH_ARM, UC_MODE_ARM)
+arm.mem_map(0x02000000, 0x400000)
+for image in (rom.loadArm9().sections[0], rom.loadArm9Overlays()[7]):
+    arm.mem_write(image.ramAddress, bytes(image.data))
+install_divider(arm)
+compare_item_screen(arm, call, native, rom)
+compare_spectrobe_list(arm, call, native, rom)
+compare_equipment_screen(arm, call, native, rom)
+compare_communication_menu(arm, call, native)
+compare_host_list(arm, call, native)
+compare_guest_room(arm, call, native)
+compare_host_room(arm, call, native)
+compare_rules_room(arm, call, native)
+compare_duel_setup(arm, call, native)
+compare_tournament_bracket(arm, call, native)
+compare_tournament_link(arm, call, native)
+compare_tournament_organiser(arm, call, native)
+compare_tournament_spectator(arm, call, native)
+compare_intermission(arm, call, native)
+replay_intermission(arm, call, native)
+compare_standings(arm, call, native, rom)
+compare_trade_menu(arm, call, native)
+compare_trade_list(arm, call, native, rom)
+compare_trade_offers(arm, call, native)
+compare_trade_exchange(arm, call, native, rom)
+compare_trade_scene(arm, call, native, rom)
+compare_wireless_error(arm, call, native)
+compare_font_viewer(arm, call, native)
+compare_course_team(arm, call, native)
+compare_team_display(arm, call, native)
+compare_team_list(arm, call, native)
+compare_page_sprites(arm, call, native)
+compare_status_placements(arm, call, native)
+compare_status(arm, call, native)
+compare_status_windows(arm, call, native)
+compare_font(arm, call, native)
+compare_sprite_list(arm, call, native)
+compare_sprite_add(arm, call, native)
+compare_sprite_draw(arm, call, native)
+compare_windows(arm, call, native)
+compare_transfers(arm, call, native)
+compare_tiles(arm, call, native)
+compare_display(rom, native)
+
+arm = Uc(UC_ARCH_ARM, UC_MODE_ARM)
+arm.mem_map(0x02000000, 0x400000)
 for image in (rom.loadArm9().sections[0], rom.loadArm9Overlays()[9]):
     arm.mem_write(image.ramAddress, bytes(image.data))
 compare_ultimate(arm, call, native, image.data, rom)
 compare_cast(arm, call, native, bytes(image.data), rom)
+install_divider(arm)  # compare_ultimate maps its own hardware registers
+compare_ultimate_view(arm, call, native)
+compare_joints(arm, call, native, rom)
+compare_render(arm, call, native, rom)
+compare_textures(arm, call, native, rom)
+compare_scene_cameras(arm, call, native, rom)
+compare_director(arm, call, native, rom)
+
+# The upload to the publisher's web site, in the WiFi overlay.
+arm = Uc(UC_ARCH_ARM, UC_MODE_ARM)
+arm.mem_map(0x02000000, 0x400000)
+for image in (rom.loadArm9().sections[0], rom.loadArm9Overlays()[11]):
+    arm.mem_write(image.ramAddress, bytes(image.data))
+install_divider(arm)
+compare_web_upload(arm, call, native)
+compare_web_form(rom, native)
+compare_wifi_connection(rom, native)
+compare_wifi_transfer(rom, native)
+compare_wifi_directory(rom, native)

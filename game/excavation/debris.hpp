@@ -57,6 +57,16 @@ inline void scatter(Debris& pool, AngleTables angles, Vector3 position,
     launch(pool, position, {cosine / 5, sine / 5, 512});
 }
 
+// 0209CC74. Breath on the microphone lifts all debris off the field.
+inline void gust(Debris& pool) {
+    for (auto& p : pool) {
+        if (p.phase == Phase::free) continue;
+        p.velocity.y += 307;
+        p.velocity.z += 204;
+        p.phase = Phase::airborne;
+    }
+}
+
 // 0209CD24. World coordinates use fixed point. Project maps a position
 // inside the play area to a valid field cell, using the current camera.
 template<class Project>

@@ -6,7 +6,7 @@
 namespace spectrobes {
 
 // Rounded 20.12 multiplication used by both field and battle movement.
-inline int fixedProduct(int a, int b) {
+constexpr int fixedProduct(int a, int b) {
     const auto value = int64_t(a) * b + 2048;
     return int(value / 4096 - (value % 4096 < 0));
 }
@@ -42,6 +42,17 @@ inline Vector3 normalizedVector(Vector3 v) {
         return int((int64_t(high) + 4096) >> 13);
     };
     return {component(v.x), component(v.y), component(v.z)};
+}
+
+// 020393FC. The distance between two points. Hardware square root is
+// floored before the last shift.
+inline int vectorDistance(Vector3 a, Vector3 b) {
+    Vector3 d{int32_t(uint32_t(a.x) - uint32_t(b.x)), int32_t(uint32_t(a.y) - uint32_t(b.y)),
+              int32_t(uint32_t(a.z) - uint32_t(b.z))};
+    const uint64_t square = uint64_t(vectorDot(d, d)) * 4;
+    auto root = uint64_t(std::sqrt(double(square)));
+    if (root > UINT32_MAX || root * root > square) --root;
+    return int((root + 1) / 2);
 }
 
 } // namespace spectrobes

@@ -158,7 +158,8 @@ struct Ground {
             edge.start = vertices[pair.first];
             edge.end = vertices[pair.second];
             const Vector3 predicted{origin.x + step.x, origin.y, origin.z + step.z};
-            if (!edge.crosses(predicted, {-step.x, 0, -step.z})) continue;
+            if (!linesCross(predicted, {-step.x, 0, -step.z}, edge.start,
+                            {edge.end.x - edge.start.x, 0, edge.end.z - edge.start.z})) continue;
             const auto n = normalizedVector({edge.end.z - edge.start.z, 0, edge.start.x - edge.end.x});
             const int depth = 3 * (fixedProduct(edge.start.x - predicted.x, n.x) +
                                    fixedProduct(edge.start.z - predicted.z, n.z));

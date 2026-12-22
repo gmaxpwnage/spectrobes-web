@@ -14,6 +14,7 @@ inline void testTrack() {
     assert(archive.entry(0).half(0) == 513);
     assert(!archive.entry(1).size && !archive.entry(2).size && !archive.entry(3).size);
     assert(!spectrobes::ClipBank{archive.entry(0)}.length(0));
+    assert(!spectrobes::ClipBank{archive.entry(0)}.selectedLength(-1));
     const spectrobes::battle::BattleResources empty{};
     assert(!empty.unitModel(2, 0).data && !empty.actorModel(178).data);
     assert(!empty.clipLength({}, true, 0, 0));

@@ -27,7 +27,7 @@ struct Intro {
                 menu.weights = uint16_t(((16 - alpha) << 8) | alpha);
                 if (menu.weights != 0x040c) break;
                 phase = 3;
-                if (menu.prompt.saveState == 1) service(Action::beginSaveNotice);
+                if (menu.prompt.saveState == 1) service(Action::searchGames);
                 break;
             }
         }

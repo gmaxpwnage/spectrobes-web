@@ -1,7 +1,7 @@
 """Compare battle model and clip selection against the cartridge dictionaries."""
 import ctypes as c
-from struct import unpack_from
-from scene_reference import read
+from struct import pack as struct_pack, unpack_from
+from scene_reference import hooks, read
 from script_reference import BASE
 
 
@@ -32,6 +32,28 @@ def compare_battle_models(arm, call, native, rom):
             banks[file] = [read(arm, call(0x0202F8B0, address, i)+4, "H") for i in range(count)]
         return banks[file]
 
+    # Let the original select each clip, and read the length of what it binds.
+    slot = 0x023E0000
+    selected = {}
+    def select(file, clip):
+        if not file:
+            return -1
+        if (file, clip) not in selected:
+            frames = clips(file)
+            start, end = unpack_from("<II", main, 0x69584+4*file)
+            arm.mem_write(0x02200000, pack[start:end])
+            arm.mem_write(slot, bytes(512))
+            arm.mem_write(slot, struct_pack("<IHHI", 0x02200000, len(frames), 0, slot+64))
+            call(0x02019BC0, slot+128, slot, clip & 0xffffffff)
+            header = read(arm, slot+72)
+            selected[file, clip] = read(arm, header+4, "H") if header else -1
+        return selected[file, clip]
+
+    def bind(pc, animation, header):
+        arm.mem_write(animation+8, struct_pack("<I", header))
+
+    handles = hooks(arm, (0x2B294,), bind)
+    arm.ctl_flush_tb()
     cursor = 0
     for kind, species in queries:
         definition = 0
@@ -49,14 +71,16 @@ def compare_battle_models(arm, call, native, rom):
         files = [read(arm, table+2*t, "H") for t in range(4)]
         for row in range(22 if kind else 8):
             for track, file in enumerate(files):
-                clip = max(0, read(arm, table+8+row*8+track*2, "h"))
-                frames = clips(file) if file else []
-                expected.append(frames[clip] if clip < len(frames) else -1)
+                expected.append(select(file, read(arm, table+8+row*8+track*2, "h")))
         actual = result[cursor:cursor+len(expected)]
         assert actual == expected, (kind, species, [(i, a, b) for i, (a, b) in
                                     enumerate(zip(actual, expected)) if a != b][:4])
         cursor += len(expected)
-    print(f"Matched {len(queries)} model records and {cursor-2*len(queries):,} clip selections across {len(banks)} files")
+    for handle in handles:
+        arm.hook_del(handle)
+    neutral = sum(clip < 0 for _, clip in selected)
+    print(f"Matched {len(queries)} model records and {cursor-2*len(queries):,} clip selections across {len(banks)} files, "
+          f"{neutral} of them with a neutral pose")
 
 
 def compare_deployment(arm, call, native, queries, overlay):

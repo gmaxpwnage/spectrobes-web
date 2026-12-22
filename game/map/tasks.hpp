@@ -15,7 +15,7 @@ struct Tasks {
     uint16_t entryDelay = 0;
     int exitDelay = 0;
     uint16_t pendingEvent = 0xffff;
-    bool blocked = false, ready = false, fieldActive = false;
+    bool ready = false, fieldActive = false;
     int8_t savedMusic = 0;
 
     // 02099934, 020997B8. A second trigger cannot replace a queued script.
@@ -74,7 +74,8 @@ private:
         ready = true;
     }
 
-    // 02099648, 0209971C. An exit takes precedence over a pending event.
+    // 02099648, 0209971C. An exit takes precedence over a pending event, and
+    // an event waits until a beaten boss has left the map.
     uint16_t update(const Field& field, Save& save, Transition& transition, bool& showLayers) {
         fieldActive = true;
         if (field.request != Exit::idle) {
@@ -83,7 +84,7 @@ private:
             return 0xffff;
         }
         uint16_t started = 0xffff;
-        if (pendingEvent != 0xffff && !blocked) {
+        if (pendingEvent != 0xffff && !field.bossEvent) {
             save.location.enter(5);
             started = pendingEvent;
             save.encounter.origin = pendingEvent;

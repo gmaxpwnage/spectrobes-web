@@ -14,6 +14,7 @@ struct Techniques {
     uint16_t ticks = 0, previous = 0, phase = 0, stage = 0;
     uint8_t repetitions = 0, healthPhase = 0;
     bool returnEffectShown = false;
+    uint8_t rounds = 0, steps = 0;  // +0x469 and +0x46A
 
     static int heading(int angle, bool reverse = false) {
         return uint16_t((angle >> 12) + (reverse ? 32768 : 0)) << 12;

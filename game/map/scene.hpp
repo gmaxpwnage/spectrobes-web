@@ -7,6 +7,7 @@
 #include "commands.hpp"
 #include "encounter.hpp"
 #include "archive.hpp"
+#include "boss_figure.hpp"
 #include "../object_list.hpp"
 
 namespace spectrobes::map {
@@ -27,6 +28,12 @@ struct Scene {
     RoomSelection selection;
     RoomEncounters encounters;
     std::vector<EncounterSymbol> symbols;
+    struct Boss {
+        size_t actor; // Index in player.actors.
+        BossFigure figure;
+    };
+    std::vector<Boss> bosses;
+    BossFigure::Files bossFiles; // Supplied by the host before a room loads.
     std::optional<Vector3> dialogueAnchor;
     Message message;
     std::optional<EventScripts> scripts;
@@ -49,21 +56,26 @@ struct Scene {
     // 0209B86C. Decode into temporaries so a bad room cannot replace
     // only the triggers or only the interaction list.
     template<class Host>
-    bool loadInteractions(Bytes directory, Host& host) {
+    bool loadInteractions(Bytes directory, const Save& save, Host& host) {
         auto definitions = RoomActors::load(directory);
         auto triggers = Triggers::load(directory,host);
         if (!definitions || !triggers) return false;
         std::vector<InteractionActor> actors;
+        std::vector<Boss> figures;
         for (unsigned i = 0; i < definitions->definitions.size(); ++i) {
             auto spawn = definitions->spawn(i);
             if (!spawn) return false;
             const auto& args = definitions->definitions[i].arguments;
             if (args.size() == 3)
                 spawn->actor.hidden = host.flag(uint16_t(args[1])) && !host.flag(uint16_t(args[2]));
+            if (spawn->kind == RoomActors::Kind::large)
+                figures.push_back({i, BossFigure::place(spawn->actor, spawn->model, definitions->definitions[i].behavior,
+                                                        save, field, bossFiles, [&](uint16_t id) { return host.flag(id); })});
             actors.push_back(spawn->actor);
         }
         room = std::move(*definitions);
         player.actors = std::move(actors);
+        bosses = std::move(figures);
         player.triggers = std::move(*triggers);
         player.triggersEnabled = (fieldEntry(directory,1).half(42) & 32) != 0;
         dialogueAnchor.reset();
@@ -79,12 +91,13 @@ struct Scene {
             return host.player().flag(id);
         });
         if (!loadRoom(host.archive(*path),selected.entry,angles,next,host)) return false;
+        transition.music = int8_t(selected.cue);
         selection = selected;
         save = std::move(next);
         return true;
     }
 
-    // 0209B86C / 02098F08. Keep the room's decoded geometry and rules
+    // 0209B86C / 02098F08. After a battle, call returnFromBattle first. Keep the room's decoded geometry and rules
     // after the temporary archive is released. The angle table is borrowed.
     template<class Host>
     bool loadRoom(Bytes file, unsigned entry, Bytes angles, Save& save, Host& host) {
@@ -96,22 +109,34 @@ struct Scene {
         if (!rules || save.transition > rules->spawns.size()) return false;
         auto mesh = Ground::load(file,rules->groundVariant,angles);
         if (!mesh) return false;
-        auto state = save;
-        auto placements = rules->place(state,field,host.symbols());
-        if (!placements || !loadInteractions(directory,host.player())) return false;
-        save.symbols = state.symbols;
-        save.transition = state.transition;
+        host.bury(directory);  // 0209BD8C
+        if (!loadInteractions(directory,save,host.player())) return false;
         encounters = std::move(*rules);
+        symbols.clear();
+        player.ground = nullptr;
+        player.roomGround = std::move(*mesh);
+        // 02096B84: the player stays between the start of the first region and the end of the last one.
+        const auto &first = player.roomGround->regions.front(), &last = player.roomGround->regions.back();
+        player.minX = first.minX, player.minZ = first.minZ, player.maxX = last.maxX, player.maxZ = last.maxZ;
+        player.lastContact = {};
+        player.lastPosition = player.position = field.position;
+        player.heading = field.heading;
+        return true;
+    }
+
+    // 02099110. The enemies come after the player, and keep away from the place where the player arrives.
+    template<class Host>
+    bool placeSymbols(Save& save, Host& host) {
+        const Ground* mesh = player.roomGround ? &*player.roomGround : player.ground;
+        if (!mesh) return false;
+        auto placements = encounters.place(save,field,host);
+        if (!placements) return false;
         symbols.clear();
         for (auto& place : *placements) {
             auto& symbol = symbols.emplace_back();
             symbol.initialize(place.slot,place.position,*mesh,field);
+            symbol.height = EncounterSymbol::size;
         }
-        player.ground = nullptr;
-        player.roomGround = std::move(*mesh);
-        player.lastContact = {};
-        player.lastPosition = player.position = field.position;
-        player.heading = field.heading;
         return true;
     }
 
@@ -156,6 +181,7 @@ struct Scene {
                 showLayers = false;
                 rig.alternate = true;
                 field.shopFocus = actor.position;
+                host.spokeTo(actor.position);  // 02017140 keeps the place on the screen in the save
                 dialogueAnchor = actor.position;
                 layers &= ~12u;
             } else if (spawn->kind == RoomActors::Kind::special && !field.scripted && d.behavior) {
@@ -170,6 +196,48 @@ struct Scene {
                 }
             }
         }
+    }
+
+    // `symbols` knows how the floor bends, and `effects` plays the sounds.
+    template<class Host, class Effects>
+    void updateBosses(const Save& save, Host& symbols, Effects& effects) {
+        if (!player.actors) return;
+        for (auto boss = bosses.rbegin(); boss != bosses.rend(); ++boss) {
+            auto& actor = (*player.actors)[boss->actor];
+            Vector3 offset{};
+            symbols.offsets(actor.position,offset.y,offset.z);
+            const auto sound = boss->figure.tick(actor,offset,save,field,bossFiles);
+            if (sound != BossFigure::Sound::none) effects.sound(int(sound));
+        }
+    }
+
+    // The three steps at 020D55E0
+    template<class Host>
+    bool runEvent(Save& save, Host& host) {
+        if (scriptPhase == ScriptPhase::setup) {
+            host.beginScript();
+            save.mapId = 0xFFFE;  // the script can choose the next event
+            scriptPhase = ScriptPhase::execute;
+            return true;
+        }
+        if (scriptPhase == ScriptPhase::advance) {
+            ++message.step;
+            commands.reset();
+            return true;
+        }
+        auto& vm = *commands;
+        vm.shade = message.shade;
+        vm.alpha = message.alpha;
+        vm.targetAlpha = message.targetAlpha;
+        auto result = vm.tick(save,field,player,rig,host);
+        if (vm.writesLight) tasks.top = std::clamp(vm.light,-16,16);
+        message.shade = vm.shade;
+        message.targetAlpha = vm.targetAlpha;
+        if (vm.pattern) message.variant = *vm.pattern, vm.pattern.reset();
+        if (result == FieldCommands::Result::finished) scriptPhase = ScriptPhase::advance;
+        if (result == FieldCommands::Result::external || result == FieldCommands::Result::invalid)
+            return host.executeCommand(message,vm,result);
+        return true;
     }
 
     // 020BFD2C runs a second three-step table inside the execute step.
@@ -188,6 +256,7 @@ struct Scene {
                     next.portraits.pack = pack;
                     if (next.load(message.event)) {
                         commands = std::move(next);
+                        host.loadScript(message.event);
                         scriptPhase = ScriptPhase::setup;
                         ++message.step;
                         return true;
@@ -195,27 +264,10 @@ struct Scene {
                 }
             }
             if (step == Message::Step::execute && commands) {
-                if (scriptPhase == ScriptPhase::setup) {
-                    scriptPhase = ScriptPhase::execute;
-                    return true;
-                }
-                if (scriptPhase == ScriptPhase::advance) {
-                    ++message.step;
-                    commands.reset();
-                    return true;
-                }
-                auto& vm = *commands;
-                vm.shade = message.shade;
-                vm.alpha = message.alpha;
-                vm.targetAlpha = message.targetAlpha;
-                auto result = vm.tick(save,field,player,rig,host);
-                if (vm.writesLight) tasks.top = std::clamp(vm.light,-16,16);
-                message.shade = vm.shade;
-                message.targetAlpha = vm.targetAlpha;
-                if (result == FieldCommands::Result::finished) scriptPhase = ScriptPhase::advance;
-                if (result == FieldCommands::Result::external || result == FieldCommands::Result::invalid)
-                    return host.executeCommand(message,vm,result);
-                return true;
+                const auto phase = scriptPhase;
+                const bool more = runEvent(save, host);
+                host.drawEvent(phase == ScriptPhase::execute, commands ? &commands->portraits : nullptr);
+                return more;
             }
         }
         return message.tick(save,tasks,layers,host);
@@ -224,7 +276,10 @@ struct Scene {
     template<class Host>
     void updateObjects(Save& save, Host& host) {
         updateInteractions(host.symbols());
+        if (!bosses.empty()) updateBosses(save,host.symbols(),host.player());
+        host.moveWeather();
         if (!symbols.empty()) updateSymbols(save,host.symbols());
+        host.companions();  // the search and the partner, which are older than everyone else but the player
         objects.tick([&](auto& object) {
             if (object.kind == Actor::player) {
                 updatePlayer(save, host.player());
@@ -290,6 +345,7 @@ struct Scene {
         } else if (!field.scripted) layers &= ~pair;
 
         host.run(Pass::advanceAnimations);
+        for (auto& boss : bosses) boss.figure.clip.advance();
         host.run(Pass::updateModels);
         host.run(Pass::finishCamera);
         if (extraPass || message.shade) {

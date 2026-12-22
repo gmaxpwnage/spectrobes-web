@@ -12,8 +12,8 @@ struct NameEntry {
     enum class Event {
         initialize, loadGraphics, drawEntry, finishEntry, showError, clearError,
         saveRecord, registerFirst, registerSecond, setFlag, clearLayer, resetEditor,
-        loadBackdrop, drawExit, resetDisplay, unloadModel, restoreSelection,
-        releaseResources, returnToSelection, finish, showInfo, hideInfo
+        loadBackdrop, drawExit, resetDisplay, unloadSpectrobe, hideMachine,
+        hideLaser, returnToSelection, finish, showInfo, hideInfo
     };
     Kind kind = Kind::awakened;
     Phase phase = Phase::entering;
@@ -125,9 +125,9 @@ struct NameEntry {
         run(Event::resetDisplay);
         transition = 2;
         frame = 6;
-        run(Event::unloadModel);
-        run(Event::restoreSelection);
-        run(Event::releaseResources);
+        run(Event::unloadSpectrobe);
+        run(Event::hideMachine);
+        run(Event::hideLaser);
         run(Event::resetDisplay);
         returnToSelection = true;
         run(Event::returnToSelection);

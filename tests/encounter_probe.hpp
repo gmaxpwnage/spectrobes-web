@@ -133,8 +133,8 @@ extern "C" void enemyRing(const int32_t* scales, int* p) {
 extern "C" bool actorEffect(const uint8_t* image, unsigned length, const int32_t* sine, int* p) {
     Actor actor;
     CameraRig camera(0);
-    camera.yaw = p[1];
-    camera.pitch = p[2];
+    camera.orbit.yaw = p[1];
+    camera.orbit.pitch = p[2];
     actor.direction = p[3];
     actor.altitude = 42;
     const auto tag = controllerTag({image, length, 0x020957E0}, p[0]);
@@ -388,8 +388,8 @@ extern "C" void encounter(const uint8_t* image, unsigned length, const uint8_t* 
         *result++ = scene.combat.flags;
         *result++ = scene.combat.result;
         *result++ = scene.combat.cue;
-        *result++ = scene.camera.pitch;
-        *result++ = scene.camera.radius;
+        *result++ = scene.camera.orbit.pitch;
+        *result++ = scene.camera.orbit.radius;
         *result++ = scene.camera.eye.x;
         *result++ = scene.camera.eye.y;
         *result++ = scene.camera.eye.z;

@@ -212,6 +212,8 @@ struct FieldCommands {
     unsigned word = 0, phase = 0, remaining = 0;
     unsigned step = 0;  // +0xDF4, command 34's position in its own table
     uint16_t parameter = 0, event = 0;
+    // +0xDFC, where some commands count. The conversation's closing wipe then takes its pattern from it.
+    std::optional<uint16_t> pattern;
     bool cameraMoved = false, preview = false, finished = false, ducked = false;
     bool writesLight = false;
     uint16_t alpha = 0, targetAlpha = 0, shade = 0;
@@ -265,6 +267,65 @@ struct FieldCommands {
             host.volume(0, 126);
         }
         return result;
+    }
+
+    // 020C10F8 reads an event ahead of time through a table of its own (020D5BAC): whether it shows anything, and
+    // whether the room gets darker around its windows. Only commands that lead to other events act here.
+    struct Outlook {
+        bool visible = false, shade = true, keepShade = false;
+    };
+    template <class Host>
+    std::optional<Outlook> inspect(unsigned id, Save& save, Host& host) {
+        if (!load(id)) return {};
+        Outlook seen;
+        preview = true;
+        for (bool told = false; size_t(word) * 4 + 8 <= data.size();) {
+            const Bytes script{data.data(), data.size()};
+            const auto opcode = script.half(size_t(word) * 4);
+            const auto operand = script.word(size_t(word) * 4 + 4);
+            bool taken = false;
+            switch (opcode) {
+                case 2: case 4: case 5: case 6: case 9: case 44: break;
+                case 19: return seen;
+                case 1: case 36: case 42:
+                    if (!told) seen.shade = false;
+                    seen.keepShade = seen.visible = true;
+                    return seen;
+                case 0: case 3: case 20: case 24: case 25: case 26: case 32: case 33: case 34: case 40: case 41: case 47: case 48: case 54:
+                    seen.keepShade = false, seen.visible = true;
+                    return seen;
+                case 15: case 16: case 21: case 43: {
+                    if (branch(opcode, uint16_t(operand), uint16_t(operand >> 16), save, host) == Result::invalid) return {};
+                    taken = !phase;
+                    break;
+                }
+                case 22: case 23: {
+                    const auto held = holds(save, operand >> 16);
+                    if (!held) return {};
+                    taken = *held && (opcode == 22 || !save.flag(operand & 0xFFFF));
+                    if (taken && !jump(operand & 0xFFFF, save, host)) return {};
+                    break;
+                }
+                case 27: {
+                    const auto met = condition(save, (operand >> 16) & 255);
+                    if (!met) return {};
+                    taken = *met;
+                    if (taken && !jump(operand & 0xFFFF, save, host)) return {};
+                    break;
+                }
+                case 29:
+                    taken = vacantFossils(save) < (operand >> 16);
+                    if (taken && !jump(operand & 0xFFFF, save, host)) return {};
+                    break;
+                case 51:
+                    if (!told) seen.shade = operand & 255;
+                    told = true;
+                    break;
+                default: seen.visible = true;
+            }
+            if (!taken) word += 2, resetCommand();
+        }
+        return {};
     }
 
 private:
@@ -412,7 +473,7 @@ private:
                 if (!window.set(control, operand, opcode == 42)) return Result::invalid;
                 text.x = int(window.textX);
                 text.y = 0;
-                host.layout(window);
+                host.setWindow(window);
                 break;
             case 32:
             case 33:
@@ -1366,7 +1427,7 @@ private:
                 continue;
             case 13:  // 020C14B4
                 if (step) return Result::advance;
-                save.mark1578 = 55;
+                save.ultimate = 55;
                 ++step;
                 continue;
             default:
@@ -1468,7 +1529,7 @@ private:
     Result changeShade(unsigned argument) {
         // 020C1AE8 checks actual opacity, then sweeps the full range.
         if (!phase) {
-            parameter = (argument & 255) ? 17 : 0;
+            pattern = parameter = (argument & 255) ? 17 : 0;
             if (alpha == parameter) return Result::advance;
             remaining = 17 - parameter;
             ++phase;
@@ -1494,7 +1555,7 @@ private:
             return Result::advance;
         }
         if (!phase) {
-            parameter = argument;
+            pattern = parameter = uint16_t(argument);
             remaining = 0;
             shake.start(field, camera);
             ++phase;
@@ -1528,7 +1589,7 @@ private:
             if (!target) return Result::invalid;
             remaining = record.half(npc ? 2 : 24);
             if (npc) {
-                parameter = record.half(0);
+                pattern = parameter = record.half(0);
                 if (record.half(30))
                     if (auto* a = player.findActor(parameter)) a->hidden = false;
                 player.walkActor(parameter, *target, remaining, record.half(28));

@@ -30,7 +30,7 @@ enum class Action {
     prepareMenu, setupSave, setupLayers, fadeIn, updateMenu,
     refreshSelection, pressSlot, sound, resetCamera, loadModel, loadTexture,
     loadAnimation, loadLocalizedTexture, unloadPage, loadSprites, updateSprites,
-    showNotice, beginSaveNotice, resetCheck, clearLogo, drawLogo, prepareWarning,
+    showNotice, searchGames, resetCheck, clearLogo, drawLogo, prepareWarning,
     drawWarning, closeWarning, clearPalettes, scroll,
     restoreSprites, updateLabels, disposeSprites, loadBackground, releaseBackup, validateBackup,
     createDialogSprite, removeDialogSprite, beginText, drawText, endText,
