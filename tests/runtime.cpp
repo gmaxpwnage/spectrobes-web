@@ -11,6 +11,8 @@
 #include "options_probe.hpp"
 #include "grid_probe.hpp"
 #include "movie_probe.hpp"
+#include "sound_probe.hpp"
+#include "movie_decoder_probe.hpp"
 #include "map_probe.hpp"
 #include "player_probe.hpp"
 #include "symbol_probe.hpp"

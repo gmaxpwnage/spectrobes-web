@@ -78,11 +78,11 @@ private:
         if (track & constant) return uint8_t(track & 31);
         const auto k = keys(track, time, track >> 16 & 0x1FFF);
         auto key = [&](unsigned i) {
-            const size_t at = (track & 0xFFFF) + size_t(i);
+            const uint32_t at = (track & 0xFFFF) + i;  // A time below zero takes bytes from before the track, as the original does.
             return clip.contains(at, 1) ? unsigned(clip.data[at]) : 0;
         };
         const unsigned a = key(k.first);
-        if (k.mode == ClipKeys::single) return uint8_t(a & 31);
+        if (k.mode == ClipKeys::single) return uint8_t(a);
         const unsigned b = key(k.second);
         return uint8_t((k.mode == ClipKeys::half ? (a + b) >> 1 : (3 * a + b) >> 2) & 31);
     }

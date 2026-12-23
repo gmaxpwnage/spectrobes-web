@@ -171,16 +171,23 @@ public:
     void endScript(unsigned) {}
     void complete(unsigned) {}
     // Sound
-    void fade(int,int) {}
-    void effect(unsigned) {}
-    void stopEffect(unsigned,unsigned) {}
-    int playing(int) { return -1; }
-    void stop(int) {}
-    void play(int,unsigned) {}
-    void volume(int,int) {}
+    void fade(int handle, int frames) { memory.sounds().stop(handle, frames); }
+    void effect(unsigned number) { memory.sound(1, number); }
+    void stopEffect(unsigned number, unsigned frames) { memory.sounds().stopEffect(0, int(number), int(frames)); }
+    int playing(int handle) { return memory.sounds().songOf(handle); }
+    void stop(int handle) { memory.sounds().stop(handle); }
+    void play(int handle, unsigned song) { memory.sounds().music(handle, int(song)); }
+    void volume(int handle, int v) { memory.sounds().volume(handle, v); }
     bool autoplay() { return false; }  // +0x5C, which nothing in the game sets
     template<class Commands, class Result>
-    bool executeCommand(map::Message&, Commands&, Result) { throw std::runtime_error("An event ran a command that is not connected yet."); }
+    bool executeCommand(map::Message&, Commands& vm, Result result) {
+        const Bytes script{vm.data.data(), vm.data.size()};
+        const auto at = size_t(vm.word) * 4;
+        const auto number = [](unsigned v) { return std::to_string(v); };
+        throw std::runtime_error("Event " + number(vm.event) + " stopped at command " + number(script.half(at)) + "/" + number(script.half(at + 2)) + "/" +
+                                 number(script.word(at + 4)) + " (word " + number(vm.word) + ", phase " + number(vm.phase) +
+                                 (result == Result::external ? ", not connected)." : ", refused)."));
+    }
     bool execute(map::Message& m) { ++m.step; return true; }
 
 protected:

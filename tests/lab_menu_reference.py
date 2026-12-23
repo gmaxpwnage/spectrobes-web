@@ -84,7 +84,7 @@ def compare_ring(arm, call, native, menu):
         for i, ((at, script), (x, y)) in enumerate(zip(menu.sprites, ((128, 96), (128, 96), (256, -2), (128, 172)))):
             sprite = POOL+76*i
             arm.mem_write(sprite, pack('<3I', NO_CALLBACK, NO_CALLBACK, script+8))
-            arm.mem_write(sprite+0x14, pack('<2i', x << 16, y << 16)), arm.mem_write(sprite+36, pack('<H', 4))
+            arm.mem_write(sprite+0x14, pack('<2i', x << 16, y << 16)), arm.mem_write(sprite+36, pack('<H', 2))
             arm.mem_write(panel+at, pack('<I', sprite))
         for i in range(5):
             at = ring+400*i

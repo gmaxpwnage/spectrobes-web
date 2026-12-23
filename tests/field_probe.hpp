@@ -19,7 +19,7 @@ extern "C" bool roomBattle(const uint8_t* file, unsigned size, const uint8_t* ma
         Services& player() { return *this; }
         auto& symbols() { return randomSource; }
         bool flag(unsigned) { return false; }
-        void bury(spectrobes::Bytes) {}
+        void bury(spectrobes::Bytes, spectrobes::map::Save&) {}
         spectrobes::Bytes archive(const std::string& name) {
             return name == "Apl_Kan/P2A3b.bin" ? file : spectrobes::Bytes{};
         }

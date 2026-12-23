@@ -82,6 +82,31 @@ public:
         data.resize(std::min<size_t>(data.size(), cleared - address));
         return {address, std::move(data)};
     }
+    // The parts of the program that go to the faster memory (the list at the first of those parameters)
+    // of the first or the second processor
+    std::vector<Image> fast(bool second = false) const {
+        const auto head = all();
+        const uint32_t row0 = second ? 0x30 : 0x20, address = head.word(row0 + 8);
+        const auto part = slice(head.word(row0), head.word(row0 + 12));
+        // The settings of the start-up code: the list of parts with its end, and the parts. The first processor's end with two
+        // words to find them by and may be packed; the header names the place of the other's.
+        size_t at = 0;
+        if (second) at = size_t(part.word(head.word(0x74) - address - 4)) - address;
+        else while (at + 36 <= part.size && (part.word(at + 28) != 0xDEC00621 || part.word(at + 32) != 0x2106C0DE)) at += 4;
+        std::vector<Image> images;
+        if (at + 36 > part.size) return images;
+        const uint32_t list = part.word(at) - address, end = part.word(at + 4) - address, packed = second ? 0 : part.word(at + 20);
+        uint32_t from = part.word(at + 8) - address;
+        std::vector<uint8_t> data{part.data, part.data + (packed ? packed - address : part.size)};
+        if (packed) data = unpackBackwards(std::move(data));
+        const Bytes whole{data.data(), data.size()};
+        for (uint32_t row = list; row < end; row += 12) {
+            const auto image = whole.slice(from, whole.word(row + 4));
+            if (!image.data) break;
+            images.push_back({whole.word(row), {image.data, image.data + image.size}}), from += uint32_t(image.size);
+        }
+        return images;
+    }
     Image overlay(unsigned number) const {
         const auto table = slice(all().word(0x50), all().word(0x54)).slice(32 * number, 32);
         if (!table.data) throw std::runtime_error("The cartridge file is incomplete.");

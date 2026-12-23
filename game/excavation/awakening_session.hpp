@@ -86,10 +86,10 @@ struct AwakeningSession {
                 voice.scrollRight += 8;
             }
             if (voice.frame == 6) {
-                run(Event::loadSelection);
-                run(Event::buildSelection);
                 screen.showSelection(voice.modesUnlocked);
                 sprites.clear();
+                run(Event::loadSelection);
+                run(Event::buildSelection);
                 voice.mainControl = screen.main.control;
                 run(Event::buildIcons);
                 run(FossilCarousel::Event::refreshLabels);

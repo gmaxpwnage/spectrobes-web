@@ -110,7 +110,7 @@ inline void runTiles(std::vector<TileRect>& list, const TileHost& host) {
                 t.script += 8;
                 break;
             case 0x0201C3B4: t.wait = uint8_t(host.read(t.script)); t.script += 4; break;
-            case 0x0201C3D8: t.script -= 4; break;
+            case 0x0201C3D8: case 0x0201D3BC: t.script -= 4; break;  // The latter is the sprites' own.
             case 0x0201C3EC: t.flags |= 2; break;
             default: if (host.command(word, t)) continue;
             }

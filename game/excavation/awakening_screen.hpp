@@ -90,8 +90,8 @@ struct AwakeningScreen {
     }
 
     // 020A4094. Calling into the microphone. The map of sub background 1 is a
-    // wave that alternates while listening, see VoiceScene::listen. The game
-    // also reads 0x666, another map, but never shows it.
+    // wave that alternates while listening, see VoiceScene::listen. A piece of the
+    // map 0x666 goes into that of sub background 2 for the names of the colors.
     static constexpr uint16_t waves[] = {0x662, 0x663};
     static constexpr DisplaySlot waveSlot = DisplaySlot::subMap + 1;
     void showListening(bool bothModes) {

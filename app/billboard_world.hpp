@@ -30,6 +30,10 @@ public:
     };
     Half half() const { return {&console.memory}; }
 
+    // The original shows each new step for a frame at the place of the one before, so its pictures twitch. With this
+    // they do not. The comparisons with the original leave it off.
+    inline static bool steady = false;
+
     BillboardWorld(Console& c, ModelWorld& w) : console(c), world(w) {}
 
     // `pack` is the place of an unpacked pack, `palette` the entry with the colors.
@@ -91,7 +95,7 @@ public:
             const auto& s = item->scale;
             world.send(0x1B, {uint32_t(s[0]), uint32_t(s[1]), uint32_t(s[2])});
             const auto pictures = [&](unsigned number) { return item->set->pictures.at(number); };
-            for (const auto& r : billboards::draw(*item, sequence, half(), pictures, before)) {
+            for (const auto& r : billboards::draw(*item, sequence, half(), pictures, steady ? item->step : before)) {
                 world.send(0x2B, {r.palette}), world.send(0x2A, {r.texture}), world.send(0x40, {1});
                 world.send(0x30, {item->diffuse | 0x8000u | uint32_t(item->ambient) << 16});
                 for (const auto& corner : r.corners) {

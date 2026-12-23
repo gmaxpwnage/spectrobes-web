@@ -141,17 +141,18 @@ inline AwakeningCheck checkAwakening(const map::Save& save, unsigned storedSpect
     return AwakeningCheck::ready;
 }
 
-// 020AF3DC, 020AF5B4, 020AF73C and 020AF914. Shutters uncover the screen. The
+// 020AF254, 020AF3DC, 020AF5B4, 020AF73C and 020AF914. Shutters uncover the screen. The
 // source holds them closed: two upper halves in rows 0 to 10 and the lower one
 // from row 17. Each step moves the halves apart by one cell and the lower one
 // by two. The listening screen starts the lower shutter at row 17, the
-// selection screen at row 18.
+// selection screen at row 18. The naming screen starts it at row 19, and the
+// upper halves two rows higher.
 struct Shutters {
     static constexpr int width = 32, height = 24, lastStep = 4;
     using Map = std::array<uint16_t, width * height>;
 
     // `source` has 32 rows of 32 tiles.
-    static Map draw(const uint16_t* source, int step, int lowerEdge) {
+    static Map draw(const uint16_t* source, int step, int lowerEdge, int upperEdge = 6) {
         Map map{};
         const int open = step < lastStep ? step : lastStep;
         auto copy = [&](int row, int column, int fromRow, int fromColumn) {
@@ -159,7 +160,7 @@ struct Shutters {
         };
         for (int row = lowerEdge - 2 * open, from = 17; row < height; ++row, ++from)
             for (int column = 0; column < width; ++column) copy(row, column, from, column);
-        for (int row = open + 6, from = 10; row >= 0; --row, --from) {
+        for (int row = open + upperEdge, from = 10; row >= 0; --row, --from) {
             for (int column = open + 11, tile = 15; column >= 0; --column, --tile) copy(row, column, from, tile);
             for (int column = 20 - open, tile = 16; column < width; ++column, ++tile) copy(row, column, from, tile);
         }

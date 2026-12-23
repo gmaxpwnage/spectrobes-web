@@ -16,6 +16,8 @@ from grid_reference import compare_grids, compare_capture
 from backup_reference import compare_backup
 from backup_scene_reference import compare_backup_scene
 from movie_reference import compare_movies
+from movie_decoder_reference import compare_movie_decoder
+from sound_reference import compare_sound
 from map_reference import compare_map
 from message_reference import compare_messages, compare_wipe
 from object_reference import compare_objects
@@ -130,7 +132,37 @@ from model_scene_reference import compare_model_scene
 from book_scene_reference import compare_book_scene
 from logo_scene_reference import compare_logo_scene
 from backup_screen_reference import compare_backup_screen
-from map_scene_reference import compare_field, compare_field_rooms
+from battle_scene_reference import compare_battle_scene, compare_interrupted_battle
+from briefing_scene_reference import compare_briefing_scene
+from chamber_scene_reference import compare_chamber_scene
+from chambers_scene_reference import compare_chambers_scene
+from evolution_scene_reference import compare_evolution_scene
+from lights_scene_reference import compare_lights_scene
+from minerals_scene_reference import compare_minerals_scene
+from mobile_scene_reference import compare_mobile_scene
+from status_scene_reference import compare_status_scene
+from items_scene_reference import compare_gear_scene, compare_items_scene
+from squad_scene_reference import compare_squad_scene
+from stock_scene_reference import compare_stock_scene
+from rename_scene_reference import compare_rename_scene
+from viewer_scene_reference import compare_viewer_scene
+from shop_scene_reference import compare_shop_scene
+from cube_scene_reference import compare_cube_scene
+from card_reader_reference import compare_card_reader_scene
+from ultimate_scene_reference import compare_ultimate_scene
+from moving_scene_reference import compare_moving_scene
+from parts_scene_reference import compare_parts_scene
+from result_scene_reference import compare_result_scene
+from course_scene_reference import compare_course_scene
+from puzzle_scene_reference import compare_puzzle_scene
+from credits_scene_reference import compare_credits_scene
+from slides_scene_reference import compare_slides_scene
+from excavation_scene_reference import compare_excavation
+from lab_scene_reference import compare_lab_scene
+from awakening_scene_reference import compare_awakening_scene
+from team_scene_reference import compare_team_scene
+from map_scene_reference import (check_steady_walks, compare_field, compare_held_walks, compare_more_field_walks, compare_field_battles, compare_field_events, compare_field_flight, compare_field_random_numbers, compare_field_rooms,
+                                 compare_field_search, compare_more_field_rooms)
 from planet_scene_reference import compare_planet_scene
 from title_scene_reference import compare_title_scene
 from trade_pictures_reference import compare_trade_pictures, compare_trade_sprites
@@ -520,6 +552,14 @@ for image in (rom.loadArm9().sections[0], rom.loadArm9Overlays()[1]):
     arm.mem_write(image.ramAddress, bytes(image.data))
 install_divider(arm)
 compare_movies(arm, call, native, rom)
+compare_movie_decoder(native, rom)
+compare_sound(native, rom, only=range(0, 11))
+compare_sound(native, rom, only=range(11, 22))
+compare_sound(native, rom, only=range(22, 33))
+compare_sound(native, rom, only=range(33, 44))
+compare_sound(native, rom, only=range(44, 54))
+compare_sound(native, rom, only=range(54, 160))
+compare_sound(native, rom, only=range(160, 265))
 compare_map(arm, call, native)
 compare_search(arm, call, native)
 compare_boss(arm, call, native)
@@ -633,11 +673,154 @@ compare_trade_sprites(rom, native)
 compare_trade_pictures(rom, native)
 compare_book_scene(rom, native)
 compare_logo_scene(rom, native)
-compare_title_scene(rom, native)
+compare_title_scene(rom, native, part=slice(0, 2))
+compare_title_scene(rom, native, part=slice(2, 4))
+compare_title_scene(rom, native, part=slice(4, 6))
+compare_title_scene(rom, native, part=slice(6, 8))
+compare_title_scene(rom, native, part=slice(8, 10))
+compare_title_scene(rom, native, part=slice(10, 12))
 compare_backup_screen(rom, native)
 compare_field(rom, native)
 compare_field_rooms(rom, native)
-compare_planet_scene(rom, native)
+compare_more_field_rooms(rom, native)
+compare_field_events(rom, native)
+compare_more_field_walks(rom, native, part=slice(0, 2))
+compare_more_field_walks(rom, native, part=slice(2, 4))
+compare_more_field_walks(rom, native, part=slice(4, 6))
+compare_more_field_walks(rom, native, part=slice(6, 8))
+compare_held_walks(rom, native, part=slice(0, 3))
+compare_held_walks(rom, native, part=slice(3, 5))
+check_steady_walks(rom, native)
+compare_excavation(rom, native, part=slice(0, 4))
+compare_excavation(rom, native, part=slice(4, 8))
+compare_excavation(rom, native, part=slice(8, 11))
+compare_excavation(rom, native, part=slice(11, 12))
+compare_excavation(rom, native, part=slice(12, 13))
+compare_excavation(rom, native, part=slice(13, 14))
+compare_excavation(rom, native, part=slice(14, 15))
+compare_lab_scene(rom, native, part=slice(0, 4))
+compare_lab_scene(rom, native, part=slice(4, 8))
+compare_lab_scene(rom, native, part=slice(8, 13))
+compare_battle_scene(rom, native, part=slice(0, 1))
+compare_battle_scene(rom, native, part=slice(1, 2))
+compare_battle_scene(rom, native, part=slice(2, 3))
+compare_battle_scene(rom, native, part=slice(3, 4))
+compare_battle_scene(rom, native, part=slice(4, 5))
+compare_battle_scene(rom, native, part=slice(5, 6))
+compare_battle_scene(rom, native, part=slice(6, 7))
+compare_battle_scene(rom, native, part=slice(7, 8))
+compare_battle_scene(rom, native, part=slice(8, 9))
+compare_battle_scene(rom, native, part=slice(9, 10))
+compare_battle_scene(rom, native, part=slice(10, 11))
+compare_battle_scene(rom, native, part=slice(11, 12))
+compare_interrupted_battle(rom, native, part=slice(0, 1))
+compare_interrupted_battle(rom, native, part=slice(1, 2))
+compare_ultimate_scene(rom, native, slice(0, 4))
+compare_ultimate_scene(rom, native, slice(4, 8))
+compare_ultimate_scene(rom, native, slice(8, 12))
+compare_ultimate_scene(rom, native, slice(12, 16))
+compare_ultimate_scene(rom, native, slice(16, 19))
+compare_briefing_scene(rom, native)
+compare_chambers_scene(rom, native, part=slice(0, 3))
+compare_chambers_scene(rom, native, part=slice(3, 5))
+compare_chamber_scene(rom, native, part=slice(0, 1))
+compare_chamber_scene(rom, native, part=slice(1, 2))
+compare_chamber_scene(rom, native, part=slice(2, 3))
+compare_chamber_scene(rom, native, part=slice(3, 4))
+compare_chamber_scene(rom, native, part=slice(4, 5))
+compare_chamber_scene(rom, native, part=slice(5, 6))
+compare_chamber_scene(rom, native, part=slice(6, 7))
+compare_chamber_scene(rom, native, part=slice(7, 8))
+compare_chamber_scene(rom, native, part=slice(8, 9))
+compare_minerals_scene(rom, native, part=slice(0, 1))
+compare_minerals_scene(rom, native, part=slice(1, 2))
+compare_minerals_scene(rom, native, part=slice(2, 3))
+compare_minerals_scene(rom, native, part=slice(3, 4))
+compare_minerals_scene(rom, native, part=slice(4, 5))
+compare_moving_scene(rom, native, part=slice(0, 1))
+compare_moving_scene(rom, native, part=slice(1, 2))
+compare_moving_scene(rom, native, part=slice(2, 3))
+compare_moving_scene(rom, native, part=slice(3, 4))
+compare_moving_scene(rom, native, part=slice(4, 5))
+compare_evolution_scene(rom, native, part=slice(0, 1))
+compare_evolution_scene(rom, native, part=slice(1, 2))
+compare_evolution_scene(rom, native, part=slice(2, 3))
+compare_evolution_scene(rom, native, part=slice(3, 4))
+compare_evolution_scene(rom, native, part=slice(4, 5))
+compare_parts_scene(rom, native, part=slice(0, 1))
+compare_parts_scene(rom, native, part=slice(1, 2))
+compare_parts_scene(rom, native, part=slice(2, 3))
+compare_parts_scene(rom, native, part=slice(3, 4))
+compare_lights_scene(rom, native, part=slice(0, 1))
+compare_lights_scene(rom, native, part=slice(1, 2))
+compare_lights_scene(rom, native, part=slice(2, 3))
+compare_mobile_scene(rom, native, part=slice(0, 2))
+compare_mobile_scene(rom, native, part=slice(2, 4))
+compare_mobile_scene(rom, native, part=slice(4, 6))
+compare_status_scene(rom, native, part=slice(0, 3))
+compare_status_scene(rom, native, part=slice(3, 6))
+compare_items_scene(rom, native, part=slice(0, 3))
+compare_items_scene(rom, native, part=slice(3, 6))
+compare_gear_scene(rom, native, part=slice(0, 2))
+compare_gear_scene(rom, native, part=slice(2, 4))
+compare_squad_scene(rom, native, part=slice(0, 2))
+compare_squad_scene(rom, native, part=slice(2, 4))
+compare_stock_scene(rom, native, part=slice(0, 3))
+compare_stock_scene(rom, native, part=slice(3, 7))
+compare_rename_scene(rom, native, part=slice(0, 2))
+compare_rename_scene(rom, native, part=slice(2, 4))
+compare_viewer_scene(rom, native, part=slice(0, 2))
+compare_viewer_scene(rom, native, part=slice(2, 4))
+compare_viewer_scene(rom, native, part=slice(4, 6))
+compare_viewer_scene(rom, native, part=slice(6, 8))
+compare_shop_scene(rom, native, part=slice(0, 2))
+compare_shop_scene(rom, native, part=slice(2, 4))
+compare_shop_scene(rom, native, part=slice(4, 6))
+compare_shop_scene(rom, native, part=slice(6, 8))
+compare_cube_scene(rom, native, part=slice(0, 1))
+compare_cube_scene(rom, native, part=slice(1, 2))
+compare_cube_scene(rom, native, part=slice(2, 3))
+compare_card_reader_scene(rom, native, part=slice(0, 2))
+compare_card_reader_scene(rom, native, part=slice(2, 4))
+compare_card_reader_scene(rom, native, part=slice(4, 6))
+compare_card_reader_scene(rom, native, part=slice(6, 8))
+compare_card_reader_scene(rom, native, part=slice(8, 10))
+compare_result_scene(rom, native, part=slice(0, 3))
+compare_result_scene(rom, native, part=slice(3, 6))
+compare_course_scene(rom, native, part=slice(0, 1))
+compare_course_scene(rom, native, part=slice(1, 2))
+compare_course_scene(rom, native, part=slice(2, 3))
+compare_course_scene(rom, native, part=slice(3, 4))
+compare_course_scene(rom, native, part=slice(4, 5))
+compare_course_scene(rom, native, part=slice(5, 6))
+compare_puzzle_scene(rom, native, part=slice(0, 1))
+compare_puzzle_scene(rom, native, part=slice(1, 2))
+compare_puzzle_scene(rom, native, part=slice(2, 4))
+compare_slides_scene(rom, native)
+compare_credits_scene(rom, native)
+compare_awakening_scene(rom, native, part=slice(0, 2))
+compare_awakening_scene(rom, native, part=slice(2, 3))
+compare_awakening_scene(rom, native, part=slice(3, 4))
+compare_awakening_scene(rom, native, part=slice(4, 5))
+compare_awakening_scene(rom, native, part=slice(5, 6))
+compare_awakening_scene(rom, native, part=slice(6, 10))
+compare_team_scene(rom, native)
+compare_field_random_numbers(rom, native)
+compare_field_search(rom, native, part=slice(0, 7))
+compare_field_search(rom, native, part=slice(7, 14))
+compare_field_search(rom, native, part=slice(14, 21))
+compare_field_search(rom, native, part=slice(21, 25))
+compare_field_search(rom, native, part=slice(25, 28))
+compare_field_battles(rom, native, part=slice(0, 3))
+compare_field_battles(rom, native, part=slice(3, 6))
+compare_field_battles(rom, native, part=slice(6, 9))
+compare_field_flight(rom, native)
+compare_planet_scene(rom, native, part=slice(0, 3))
+compare_planet_scene(rom, native, part=slice(3, 4))
+compare_planet_scene(rom, native, part=slice(4, 5))
+compare_planet_scene(rom, native, part=slice(5, 6))
+compare_planet_scene(rom, native, part=slice(6, 8))
+compare_planet_scene(rom, native, part=slice(8, 9))
 compare_model_scene(rom, native)
 compare_planet_bodies(rom, native)
 compare_touch_input(rom, native)

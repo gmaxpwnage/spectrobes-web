@@ -28,12 +28,28 @@ class PlanetMachine(FieldMachine):
         return super().call(0x020B1D50 if entry == field.FRAME else entry, *args, **more)
 
 
-def compare_planet_scene(rom, native, frames=420, visits=None):
+TAIL, TAIL_SIZE = 0x06012D00, 0x300  # the end of the conversation's text
+
+
+def skip_tail(app, machine, *where):
+    """The original never clears the last tiles of its text and uploads what the heap had there. No map may show them."""
+    if machine.half(0x0400000C) >> 8 & 31 != 3:  # layer 2 has no text now
+        return
+    tiles = {machine.half(0x06001800 + 2 * i) & 0x3FF for i in range(1024)}
+    assert max(tiles) < (TAIL - 0x06010000) // 32, (*where, 'the end of the text shows')
+    app.done(app.native.gameMemory(TAIL, TAIL_SIZE, app.buffer))
+    assert not any(bytes(memoryview(app.buffer)[:TAIL_SIZE])), (*where, 'the app writes the end of the text')
+    machine.put(TAIL, bytes(TAIL_SIZE))
+
+
+def compare_planet_scene(rom, native, frames=420, visits=None, part=slice(None)):
     app, machine = Compared(rom, native), PlanetMachine(rom)
     native.gameState.restype = c.c_void_p
     fresh = new_game(app)
-    for name, event, place, last, keys in visits or VISITS:
+    for name, event, place, last, keys, *flags in visits or VISITS[part]:
         state = bytearray(fresh)
+        for flag in flags:
+            state[8 + flag // 8] |= 1 << flag % 8
         state[4:6], state[0x874:0x876] = pack('<H', event), pack('<H', place)
         machine.begin(bytes(state))
         c.memmove(native.gameState(), bytes(state), STATE)
@@ -53,6 +69,7 @@ def compare_planet_scene(rom, native, frames=420, visits=None):
             phase, taken = machine.read(machine.word(0x020D8F0C) + 0x1FC2, 1)[0] if not machine.left else 0, phase == 2
             if taken:  # by now the capture unit has written the 3D of the last frame there, which neither side draws here
                 machine.put(0x06208000, bytes(0x18000))
+            skip_tail(app, machine, name, frame)
             app.check_commands(machine, name, frame)
             check_display(app, machine, name, frame)
             assert running == (not machine.left), (name, frame, running, machine.left)
@@ -71,4 +88,8 @@ VISITS = [
     ('back and away', 153, 0x1100, 0, lambda frame: {40: (76, 109), 70: (105, 118), 190: 2, 300: 2}.get(frame, 0)),
     ('a journey', 153, 0x1100, 2000, lambda frame: {40: (76, 109), 70: (105, 118), 200: (150, 67), 230: (150, 67), 300: 32, 310: 1}.get(frame, 0)),
     ('the first arrival', 152, 0x0100, 151, lambda frame: 0),
+    ('the first conversation', 152, 0x0100, 2600, lambda frame: int(frame > 151 and frame % 8 == 0)),
+    ('a conversation at the start', 153, 0x1100, 900, lambda frame: int(frame > 20 and frame % 8 == 0), 183),
+    ('the late ship', 153, 0x8000, 900, lambda frame: 0, 228),
+    ('a late journey', 153, 0x1100, 2000, lambda frame: {40: (76, 109), 70: (105, 118), 200: (150, 67), 230: (150, 67), 300: 32, 310: 1}.get(frame, 0), 228),
 ]

@@ -43,11 +43,13 @@ struct NameKeyboard {
     int16_t column = 0, row = 0;
     int16_t flashX = 0, flashY = 0, flashTicks = 0;
     bool submitEnabled = false;
+    uint16_t typed = 0; // 020AE20C counts the glyphs for the strip of lights.
 
     // 020AE2E4 overwrites the last glyph when the buffer is full.
     void append(uint16_t glyph) {
         if (!limit || limit >= text.size() || length > limit) return;
         if (length == limit) --length;
+        ++typed;
         text[length++] = glyph;
         text[length] = end;
         refreshSubmit();

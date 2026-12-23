@@ -2,7 +2,8 @@
 import ctypes as c
 from struct import pack, unpack, unpack_from
 
-from unicorn import UC_PROT_ALL
+from unicorn import UC_HOOK_CODE, UC_PROT_ALL
+from unicorn.arm_const import UC_ARM_REG_R0
 
 from scene_harness import KEYS, MODELS, PATHS, SAVE, SPACES, TEXTURE_SPACES, WORK, Compared, Machine
 
@@ -30,6 +31,8 @@ class FieldMachine(Machine):
             0x02045EFC: self.find_file, 0x02045E28: lambda file, archive, number: self.opened(file, number),
             0x02045DD8: lambda file, path: self.opened(file, self.number(path)),
             0x02045BE8: self.seek_file, 0x02045C54: self.read_open})
+        self.search = 0  # the object of the search
+        self.arm.hook_add(UC_HOOK_CODE, lambda uc, *a: setattr(self, 'search', uc.reg_read(UC_ARM_REG_R0)), begin=0x020A86C4, end=0x020A86C4)
         names = {}
 
         def walk(folder, before=''):
@@ -160,6 +163,29 @@ def new_game(app, landed=False):
 
 ROOMS = (0x0108, 0x1100, 0x1108, 0x1200, 0x1208, 0x1218, 0x1300, 0x2200, 0x2300, 0x3100, 0x3300, 0x4100, 0x4108, 0x4208,
          0x5100, 0x5200, 0x5300, 0x6100, 0x7100, 0x8000)
+# The others of the story, the ones where a boss stands among them.
+MORE_ROOMS = (0x0100, 0x1210, 0x2308, 0x2310, 0x2400, 0x2408, 0x3200, 0x3208, 0x3308, 0x3400, 0x4110, 0x4118, 0x4120, 0x4128,
+              0x4300, 0x4308, 0x4200, 0x4400, 0x4408, 0x5108, 0x5208, 0x5308, 0x6108, 0x6110, 0x6200, 0x6208, 0x6300, 0x7108, 0x7200,
+              0x7208, 0x7210, 0x7218, 0x7300, 0x7308, 0x7310, 0x7400, 0x7408)
+# Event, room, the scene before the map, the place in tiles and the number of frames. Rallen walks by himself in the
+# first four, in and out of the healing machine among them. The rest come back from a battle with a boss.
+WALKS = ((265, 0x0108, 9, (10, 1, -23.9), 420), (267, 0x0108, 9, (10, 1, -23.9), 300), (216, 0x3300, 7, (91, 20, -60), 300),
+         (227, 0x4408, 7, (54, 11, -72), 460))
+# The other walks of the story, from where their triggers lie
+MORE_WALKS = ((96, 0x3100, 14, (125, 4.5, -111), 200), (156, 0x2200, 7, (135.5, 2.2, -98), 760), (189, 0x1218, 7, (70, 1, -32), 420),
+              (204, 0x5308, 14, (46.8, 14.4, -82.6), 240), (216, 0x2408, 14, (98.9, 22.6, -66.1), 330), (220, 0x4408, 7, (54.1, 11, -72), 200),
+              (249, 0x7400, 14, (104.6, 53.1, -131.3), 240), (267, 0x0108, 7, (10, 1.1, -17.9), 200))
+# Here the straight way leaves the ground. The original holds Rallen and lets him jump at the end, up to 12 tiles.
+HELD_WALKS = ((96, 0x3100, 14, (116.9, 4.4, -112.9), 200), (189, 0x1218, 14, (43, 1.3, -30.8), 260), (204, 0x5308, 14, (34.9, 14.8, -88.3), 240),
+              (216, 0x2408, 14, (100.9, 22.2, -62.7), 330), (220, 0x4400, 14, (62.4, 11, -78), 200))
+# Rallen stands nine tiles before the boss, which only shows from near. The last number is the story: every flag from 150
+# up to it is set, or only that one if it is negative.
+BATTLES = ((191, 0x1218, 16, (69.9, 1.4, -43.9), 200, 187), (206, 0x2408, 16, (89, 24.5, -76.1), 200, 607),
+           (218, 0x4408, 16, (54.1, 11, -76), 200), (223, 0x5308, 16, (47, 14, -85.1), 200, -606),
+           (251, 0x7400, 16, (103.9, 49.1, -137.3), 200), (253, 0x7400, 16, (103.9, 49.1, -137.3), 200, 609),
+           (256, 0x7408, 16, (103.8, 49.1, -141.8), 200), (602, 0x7408, 16, (103.8, 49.1, -141.8), 200, 611),
+           (0xFFFE, 0x1218, 4, (70, 1, -50), 120))
+WON = 0x10E4
 
 
 def compare_field(rom, native, frames=760, every=4):
@@ -192,11 +218,11 @@ def compare_field(rom, native, frames=760, every=4):
     print(f'Field: commands and both screens match in {frames} frames of the opening and the station')
 
 
-def compare_field_rooms(rom, native, frames=24):
+def compare_field_rooms(rom, native, frames=24, rooms=ROOMS):
     """The first frames of each room, as if the player came through its first entrance."""
     app, machine = Compared(rom, native), FieldMachine(rom)
     landed = new_game(app, True)
-    for room in ROOMS:
+    for room in rooms:
         state = bytearray(landed)
         state[4:6], state[0x78:0x7C], state[0x80:0x84] = b'\xFE\xFF', pack('<2H', room, 3), b'A\0\0\0'
         (c.c_uint8 * STATE).from_address(native.gameState())[:] = state
@@ -212,7 +238,214 @@ def compare_field_rooms(rom, native, frames=24):
             app.check_commands(machine, hex(room), frame)
             if frame % 6 == 0:
                 check_display(app, machine, hex(room), frame)
-    print(f'Field: commands and both screens match in the first {frames} frames of {len(ROOMS)} rooms')
+    print(f'Field: commands and both screens match in the first {frames} frames of {len(rooms)} rooms')
+
+
+def compare_more_field_rooms(rom, native):
+    compare_field_rooms(rom, native, 12, MORE_ROOMS)
+
+
+def compare_field_events(rom, native, events=WALKS, name='walks of the story'):
+    app, machine = Compared(rom, native), FieldMachine(rom)
+    landed, total = new_game(app, True), 0
+    for event, room, before, place, frames, *story in events:
+        state = bytearray(landed)
+        state[4:6], state[0x78:0x7E] = pack('<H', event), pack('<3H', room, before, 2)
+        state[0x84:0x90] = pack('<3i', *(int(v * 4096) for v in place))
+        state[WON] = before == 16
+        x, y, z = place  # after a battle the camera goes on where it was
+        state[0x90:0xA8] = pack('<6i', *(int(v * 4096) for v in (x, y + 26.1, z + 16.2, x, y, z - 10)))
+        for flag in (range(150, story[0] + 1) if story[0] > 0 else (-story[0],)) if story else ():
+            state[8 + flag // 8] |= 1 << flag % 8
+        (c.c_uint8 * STATE).from_address(native.gameState())[:] = state
+        machine.begin(bytes(state))
+        app.done(native.gameOpenField())
+        native.gameCommands(app.sent, len(app.sent))
+        for frame in range(frames):
+            key = int(frame > 60 and frame % 8 == 0)
+            machine.frame(key, key)
+            assert app.done(native.gameFrame(0, 0, 0, 0, 0, key, key)) == (not machine.left), (event, frame)
+            total += 1
+            if machine.left:
+                break
+            app.check_commands(machine, event, frame)
+            if frame % 8 == 0:
+                check_display(app, machine, event, frame)
+    print(f'Field: commands and both screens match in {total} frames of {len(events)} {name}')
+
+
+def compare_more_field_walks(rom, native, part=slice(None)):
+    compare_field_events(rom, native, MORE_WALKS[part], 'more walks of the story')
+
+
+def compare_held_walks(rom, native, part=slice(None)):
+    compare_field_events(rom, native, HELD_WALKS[part], 'walks past the end of the ground')
+
+
+def check_steady_walks(rom, native):
+    """With steady characters, the held walks go on step by step. They end in the same frame and place as in the original."""
+    app, where = Compared(rom, native), (c.c_int * 13)()
+    landed, largest = new_game(app, True), 0
+    for event, room, before, place, frames in HELD_WALKS:
+        ends = []
+        for steady in 0, 1:
+            state = bytearray(landed)
+            state[4:6], state[0x78:0x7E] = pack('<H', event), pack('<3H', room, before, 2)
+            state[0x84:0x90] = pack('<3i', *(int(v * 4096) for v in place))
+            (c.c_uint8 * STATE).from_address(native.gameState())[:] = state
+            native.gameSteady(steady)
+            app.done(native.gameOpenField())
+            path = []
+            for frame in range(frames):
+                key = int(frame > 60 and frame % 8 == 0)
+                app.done(native.gameFrame(0, 0, 0, 0, 0, key, key))
+                native.gameWhere(where)
+                path.append((where[0], where[2], where[6]))
+            step = max(((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5 / 4096 for a, b in zip(path, path[1:]))
+            assert step < 0.3 if steady else step > 0.7, (event, steady, step)
+            largest = max(largest, step if steady else 0)
+            ends.append((path[-1], [p[2] for p in path]))
+        assert ends[0] == ends[1], (event, 'the end differs')
+    native.gameSteady(0)
+    print(f'Field: {len(HELD_WALKS)} held walks go on with steps of at most {largest:.2f} tiles')
+
+
+# Rooms where the Jet Pack was put on, the armor's item and the room it leads to
+FLIGHTS = ((0x2300, 31, 0x2200), (0x5208, 34, 0x5100), (0x3308, 32, 0x3100))
+
+
+def compare_field_flight(rom, native, part=slice(None), after=60):
+    """The Jet Pack takes the player out of a room, and down where the planet was entered."""
+    app, machine = Compared(rom, native), FieldMachine(rom)
+    landed = new_game(app, True)
+    for room, armor, to in FLIGHTS[part]:
+        state = bytearray(landed)
+        state[4:6], state[0x78:0x7E], state[0x874:0x87C] = b'\xFE\xFF', pack('<3H', room, 14, 2), pack('<HHI', to, 0, 1)
+        state[0x84:0x90], state[0x1577] = pack('<3i', *(int(v * 4096) for v in (60, 8, -60))), armor
+        (c.c_uint8 * STATE).from_address(native.gameState())[:] = state
+        machine.begin(bytes(state))
+        app.done(native.gameOpenField())
+        native.gameCommands(app.sent, len(app.sent))
+        rooms, left = 0, 400
+        for frame in range(400):
+            machine.frame()
+            running = app.done(native.gameFrame(0, 0, 0, 0, 0, 0, 0))
+            assert running == (not machine.left), (hex(room), frame, running, machine.left)
+            if not running:
+                ours, theirs = bytes((c.c_uint8 * STATE).from_address(native.gameState())), machine.get(SAVE, STATE)
+                wrong = [hex(i) for i in range(0x1C64) if ours[i] != theirs[i] and not 0x1120 <= i < 0x1124]
+                assert not wrong, (hex(room), frame, 'state', wrong[:20])
+                assert app.done(native.gameNext()), frame
+                machine.begin(theirs)
+                native.gameCommands(app.sent, len(app.sent))
+                rooms, left = rooms + 1, frame + after
+                continue
+            if frame > left:
+                break
+            app.check_commands(machine, hex(room), frame)
+            if frame % 6 == 0:
+                check_display(app, machine, hex(room), frame)
+        assert rooms == 1, (hex(room), rooms)
+    print(f'Field: commands and both screens match in {len(FLIGHTS[part])} flights with the Jet Pack')
+
+
+def compare_field_battles(rom, native, part=slice(None)):
+    compare_field_events(rom, native, BATTLES[part], 'returns from a battle')
+
+
+# Partner, room and what the player does: hold R, hold the pen on the partner, or R and then tap what was found, the last
+# with a full bag.
+SEARCHES = tuple((n, (0x2200, 0x7100, 0x6100, 0x4100)[n % 4], 'R') for n in range(1, 23)) + (
+    (1, 0x2200, 'pen'), (9, 0x7100, 'pen'), (4, 0x3100, 'tap'), (12, 0x5100, 'tap'), (4, 0x2200, 'full'), (7, 0x6100, 'full'))
+TOUCH = 0x02075100
+
+
+def compare_field_search(rom, native, part=slice(None), frames=130):
+    """The search for buried items, from beside the first one of the room."""
+    app, machine = Compared(rom, native), FieldMachine(rom)
+    landed, digs, found = new_game(app, True), 0, 0
+    for partner, room, how in SEARCHES[part]:
+        def enter(place):
+            state = bytearray(landed)
+            state[4:6], state[0x78:0x7E] = b'\xFE\xFF', pack('<3H', room, 7 if place else 3, 2)
+            state[0x80:0x84], state[0x1124:0x1126] = b'A\0\0\0', pack('<H', partner)
+            if how == 'full':
+                state[0x12E8:0x12E8 + 4 * 99] = pack('<HBB', 1, 50, 0) * 99
+            if place:
+                state[0x68:0x78] = b'\xFF' * 16  # everything dug up, which entering forgets
+                state[0x84:0x90], state[0x7A:0x7C] = pack('<3i', *place), pack('<H', 14)
+            (c.c_uint8 * STATE).from_address(native.gameState())[:] = state
+            machine.begin(bytes(state))
+            app.done(native.gameOpenField())
+            native.gameCommands(app.sent, len(app.sent))
+        enter(None)
+        field = machine.word(FIELD)
+        items = [unpack('<3i', machine.get(machine.word(field + 0x28) + 20 * i, 12)) for i in range(machine.word(field + 0x83C) & 0xFFFF)]
+        enter((items[0][0], 40960 * 3, items[0][2] + 4096))
+        field, search = machine.word(FIELD), None
+        pen, tapped = None, False
+        for frame in range(frames):
+            keys = 0x100 if how != 'pen' and 30 <= frame < 100 else 0
+            pressed = False
+            if how == 'pen':
+                pen = (128, 96) if 30 <= frame < 100 else None
+                pressed = frame == 30
+            elif how != 'R':
+                pen = None
+                if frame >= 80 and not tapped and machine.word(field + 0x4824):
+                    pen = marked(machine, field, len(items))
+                    pressed = tapped = pen is not None
+            x, y = pen or (-1, -1)
+            machine.write(TOUCH, pack('<I', 1)), machine.write(TOUCH + 0x14, pack('<2I', pen is not None, not pressed))
+            machine.write(TOUCH + 0x2C, pack('<2i', x, y))
+            machine.frame(keys)
+            running = app.done(native.gameFrame(pressed, 0, pen is not None, x, y, keys, 0))
+            assert running == (not machine.left), (partner, how, frame, running, machine.left)
+            found += machine.word(field + 0x4824) != 0
+            if not running:
+                ours, theirs = bytes((c.c_uint8 * STATE).from_address(native.gameState())), machine.get(SAVE, STATE)
+                wrong = [hex(i) for i in range(0x1C64) if ours[i] != theirs[i] and not 0x1120 <= i < 0x1124]
+                assert not wrong, (partner, how, 'state', wrong[:20])
+                digs += 1
+                break
+            app.check_commands(machine, partner, how, frame)
+            if frame % 8 == 0:
+                check_display(app, machine, partner, how, frame)
+        assert (how == 'tap') == (not running) and tapped == (how in ('tap', 'full')), (partner, how, running, tapped)
+    print(f'Field: {len(SEARCHES[part])} searches match, with something found in {found} frames and {digs} digs')
+
+
+def compare_field_random_numbers(rom, native):
+    """Without the switch for tests, the random numbers go on from room to room as in the original, where only the
+    power-on routine (02007B0C) sets them."""
+    app = Compared(rom, native)
+    landed = bytearray(new_game(app, True))
+    landed[4:6], landed[0x78:0x7E] = b'\xFE\xFF', pack('<3H', 0x2200, 3, 2)
+    seeds = (c.c_uint8 * 8)()
+
+    def numbers():
+        app.done(native.gameMemory(0x02075070, 8, seeds))
+        return bytes(seeds)
+
+    def enter():
+        (c.c_uint8 * STATE).from_address(native.gameState())[:] = landed
+        app.done(native.gameOpenField())
+        native.gameCommands(app.sent, len(app.sent))
+        return numbers()
+
+    assert enter() == enter()
+    native.gameRepeat(0)
+    seen = {enter() for _ in range(8)}
+    assert len(seen) == 8, len(seen)
+    print('Field: the random numbers go on through 8 rooms')
+
+
+def marked(machine, field, count):
+    """Where the first thing that was found shows on the screen: +0x71C and +0x8A8 of the search (020A86C4)"""
+    search = machine.search
+    for i in range(count):
+        if unpack('<H', machine.get(machine.word(search + 0x4F0 + 4 * i), 2))[0]:
+            return tuple(c.c_int(machine.word(search + at + 4 * i)).value for at in (0x71C, 0x8A8))
 
 
 def shown(at, data):
@@ -226,16 +459,17 @@ def shown(at, data):
     return bytes(table)
 
 
-def check_display(app, machine, *where):
+def check_display(app, machine, *where, space=True):
     for at, size in (*SPACES, *TEXTURE_SPACES):
         app.done(app.native.gameMemory(at, size, app.buffer))
         mine, theirs = shown(at, bytes(memoryview(app.buffer)[:size])), shown(at, machine.get(at, size))
         if mine != theirs:
             wrong = [i for i in range(size) if mine[i] != theirs[i]]
             raise AssertionError((*where, len(wrong), [(hex(at + i), mine[i], theirs[i]) for i in wrong[:12]], hex(at + wrong[-1])))
-    mine = (c.c_uint32 * 37)()
-    app.native.gameSpace(mine)
-    assert list(mine) == machine.space(), (*where, 'space', list(map(hex, mine)), list(map(hex, machine.space())))
+    if space:
+        mine = (c.c_uint32 * 37)()
+        app.native.gameSpace(mine)
+        assert list(mine) == machine.space(), (*where, 'space', list(map(hex, mine)), list(map(hex, machine.space())))
     for second in range(2):
         app.native.gameRegisters(second, app.registers)
         theirs = machine.display(second)

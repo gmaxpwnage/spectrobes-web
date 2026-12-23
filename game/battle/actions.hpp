@@ -41,6 +41,7 @@ struct Actions {
     std::array<Partner, 2> partners{};
     std::array<int16_t, 3> firstDelay{}, secondDelay{};
     uint32_t available = 0;
+    uint32_t menu = 0;  // +0x33C, the page of commands that was looked at last
 
     // 0209C2F8. The local team hears a cue at each quarter boundary.
     template<class Host>

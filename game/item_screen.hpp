@@ -28,9 +28,9 @@ struct ItemUse {
     }
 };
 
-// 02016F98. Maps that such an item cannot leave.
-inline bool canLeaveField(uint16_t mapId) {
-    switch (mapId) {
+// 02016F98. Places (save+0x78) that such an item cannot leave.
+inline bool canLeaveField(uint16_t place) {
+    switch (place) {
     case 0x0100: case 0x0108: case 0x1200: case 0x1208: case 0x1210: case 0x1218:
     case 0x1300: case 0x4400: case 0x4408: case 0x6200: case 0x6208: case 0x6300: return false;
     default: return true;
@@ -97,6 +97,15 @@ public:
     // Once per frame. `use` returns the `ItemUse` of an item and `play` takes a `Sound`.
     template <class Use, class Play>
     void update(const Input& input, map::Save& save, Use&& use, Play&& play) {
+        const bool leaves = current == Step::leave || current == Step::closed;
+        act(input, save, use, play);
+        if (leaves) return;
+        turn(input, save, play);
+        tiles.scroll(held, input, play);
+    }
+    // 02098BB0 alone. The sprites of the tabs and of the bar do the rest: they call the two functions below.
+    template <class Use, class Play>
+    void act(const Input& input, map::Save& save, Use&& use, Play&& play) {
         switch (current) {
         case Step::choose:
             if (held == Pen::free) press(input, play);
@@ -116,10 +125,14 @@ public:
         case Step::closed: return;
         }
         if (tabWait) --tabWait;
-
-        turn(input, save, play);
-        tiles.scroll(held, input, play);
     }
+    void turnTo(List other, const map::Save& save) {
+        shown = other;
+        tabWait = 8;
+        tiles.scrolled = 0;
+        fill(save);
+    }
+    void scrollTo(int place) { tiles.scrolled = place; }
 
 private:
     List shown;
@@ -222,7 +235,8 @@ private:
             const int item = entry[unsigned(selection)].id;
             const ItemUse effect = use(item);
             if (effect.leavesField) {
-                ask(canLeaveField(save.mapId), Message::leaveField, Message::useless);
+                save.flies = canLeaveField(save.location.flags);
+                ask(save.flies, Message::leaveField, Message::useless);
             } else if (heal(save, effect)) {
                 auto& left = save.party.inventory[unsigned(item - 47)];
                 if (!--left && save.party.selectedItem == item) save.party.selectedItem = 0;
@@ -244,6 +258,7 @@ private:
     void answer(const Input& input, map::Save& save, Play&& play) {
         const auto yes = question.update(input, play);
         if (!yes) return;
+        if (!*yes) save.flies = 0;  // 02016F80
         if (*yes && shown == List::items) return leave(true);
         if (*yes) {
             removeRecord(save.fossils, std::size_t(selection), [](const auto& fossil) { return fossil.blank(); });
@@ -260,10 +275,7 @@ private:
         const List other = List(unsigned(first) + (shown == first));
         const int tab = other == first ? 0 : 24;
         if (input.x < tab || input.x >= tab + 24) return;
-        shown = other;
-        tabWait = 8;
-        tiles.scrolled = 0;
-        fill(save);
+        turnTo(other, save);
         play(Sound::move);
     }
 };

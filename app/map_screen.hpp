@@ -5,6 +5,7 @@
 #include "../game/map/arrival.hpp"
 #include "../game/map/partner.hpp"
 #include "../game/map/scene.hpp"
+#include "../game/species.hpp"
 #include "../game/map/buried.hpp"
 #include "../game/map/scenery.hpp"
 #include "../game/map/weather.hpp"
@@ -41,6 +42,7 @@ public:
     bool frame(const Input& in) override {
         input = in;
         scene.overlay = turn & 1;
+        scene.player.steadyWalk = BillboardWorld::steady;
         const auto target = scene.tick(save, *this);
         showBrightness();
         placeUpperHalf();
@@ -66,24 +68,24 @@ public:
     unsigned pressed() const { return input.newKeys; }
     unsigned held() const { return input.keys; }
     void interact() {}
-    void clearPause() {}
+    void clearPause() { pulse.found = false; }
     void resolveGround() {}
     bool animationTick() const { return turn & 1; }
     void clip(unsigned number, bool restart) { flats.play(*hero, number, restart); }
     void finishPlayer() {
         const auto& p = scene.player;
         for (auto* flat : {hero, heroShadow}) flat->angles = {p.modelPitch, 0, p.roll};
-        put(*hero, p.model), put(*heroShadow, p.shadow);
     }
-    // The sound is not connected yet.
-    void sound(int) {}
-    void stopSound(int) {}
+    void sound(int number) { console.sound(1, unsigned(number)); }
+    void stopSound(int number) { console.sounds().stopEffect(0, number); }
     void setVolume(int, int) {}
-    bool musicChanged() const { return false; }
-    void fadeMusic(int) {}
-    bool musicBlocked() const { return false; }
-    void playMusic(int) {}
-    void battleMusic(int) {}
+    bool musicChanged() const {  // whether the room to go to has other music
+        return int8_t(map::selectRoom(save.location.flags, save, [this](unsigned id) { return storage.flag(id); }).cue) != save.fieldMusic;
+    }
+    void fadeMusic(int frames) { console.sounds().stop(0, frames); }
+    bool musicBlocked() const { return save.flies != 0; }
+    void playMusic(int song) { console.sounds().music(0, song); }
+    void battleMusic(int song) { console.sounds().stop(0), console.sounds().music(0, song); }
     void change(map::Target) {}
     void updateOverlay() {}
     void finishFrame() {}
@@ -110,8 +112,14 @@ public:
                 for (auto& model : models)
                     for (auto& c : model->clips) c.track.advance();
                 break;
-            case P::updateModels: flats.draw(); break;
+            case P::updateModels:
+                // The walks of the events move the player, too (0209EA6C), without the rest of his own step.
+                if (flight) put(*hero, flight->body), put(*heroShadow, flight->shadow);
+                else put(*hero, scene.player.model), put(*heroShadow, scene.player.shadow);
+                flats.draw();
+                break;
             case P::finishCamera:
+                showBosses();
                 for (auto& model : models) drawModel(*model);
                 world.placeOrigin();
                 break;
@@ -166,15 +174,27 @@ public:
     void releaseObject(map::Scene::Actor) {}
 
     // 0209BD8C. The kinds of the items are in a file of the main pack.
-    void bury(Bytes directory) {
-        buried.clear();
+    // `save` is the copy that becomes the state once the room is open.
+    void bury(Bytes directory, map::Save& save) {
+        buried.clear(), scene.field.objects.clear();
         if (!(fieldEntry(directory, 1).half(42) & 2)) return;
         const auto room = map::BuriedItems::load(directory);
         if (!room) throw std::runtime_error("The buried items of a room are damaged.");
-        const auto kinds = Console::need(console.common, map::BuriedItems::kindFile);
-        // The search is not connected yet, so the shape of a custom part does not matter.
-        buried = room->bury([&](unsigned n) { return console.random(n); }, [&](unsigned kind) { return int16_t(kinds.half(4 + 4 * kind)); },
-                            [](int) { return 0u; });
+        switch (map::BuriedItems::source(save.location.scene)) {
+        case map::BuriedItems::Source::fresh: {
+            save.dug.fill(0);
+            const auto kinds = Console::need(console.common, map::BuriedItems::kindFile);
+            const auto parts = Console::need(console.localized, 0x7CD);  // 02023870
+            buried = room->bury([&](unsigned n) { return console.random(n); }, [&](unsigned kind) { return int16_t(kinds.half(4 + 4 * kind)); },
+                                [&](int item) { return parts.half(32 * (item - 501) + 30); });
+            break;
+        }
+        case map::BuriedItems::Source::saved:  // 020A8ED0
+            for (unsigned i = 0; i < room->items && i < save.objects.size(); ++i) buried.push_back(map::BuriedItem::from(save.objects[i]));
+            break;
+        case map::BuriedItems::Source::empty: buried.resize(room->items);
+        }
+        for (const auto& item : buried) scene.field.objects.push_back(item.words());
     }
     void moveWeather() {
         if (!weather) return;
@@ -206,19 +226,47 @@ public:
 
     // The search and the partner (020A8630 and 020A1CC4)
     void companions() {
-        if (!header.half(26)) rolling.update(scene.player.position.z);  // before the player moves
+        if (!header.half(26)) rolling.update(flight ? scene.field.position.z : scene.player.position.z);  // before the player moves
         if (scene.field.request == map::Exit::idle) showSymbols();
         showPeople();
         if (!pet) return;
+        searchItems();
         map::Partner::Map m;
+        m.searches = pulse.found;
         m.player = scene.field.position, m.trail = &scene.player.trail, m.valid = &scene.player.valid;
         m.angle = scene.rig.pitchDegrees, m.runs = scene.player.running, m.still = scene.field.scripted, m.evenFrame = !(turn & 1);
-        const auto offset = rolling.offset(partner.position.z, joints);
+        // The strips of the floor have no places before the room was drawn once.
+        const auto offset = drawn ? rolling.offset(partner.position.z, joints) : map::RollingFloor::Offset{};
+        drawn = true;
         const auto mark = BillboardWorld::mark(*pet);
         const auto shown = partner.update(m, {mark.first, mark.second}, pet->scale[1], {offset.y, offset.z}, RadianTable{arctangent.data()}, *this);
+        scene.field.offset = partner.position;  // +0x37F0
         put(*pet, shown.body), put(*petShadow, shown.shadow);
         for (auto* flat : {pet, petShadow}) flat->angles[0] = shown.heading;
+        map::Partner::Circle circle{scene.player.resume, {}};
+        const auto on = world.view.project(partner.position);
+        partner.call(input.touching ? std::optional(Point{input.x, input.y}) : std::nullopt, input.keys & 0x100,
+                     on.inside ? std::optional(on.pixel) : std::nullopt, pulse.found, circle, *this);
+        scene.player.resume = circle.held;
     }
+    // 020A86C4: the ring that grows around the partner, and the marks over what it finds
+    void searchItems() {
+        pulse.active = scene.player.resume;
+        const auto fossils = std::count_if(save.fossils.begin(), save.fossils.end(), [](const auto& f) { return !f.blank(); });
+        pulse.tick(save, scene.field, buried, itemKinds, partner.position, unsigned(fossils), scene.field.scripted, !(turn & 1),
+                   input.pressed ? std::optional(Point{input.x, input.y}) : std::nullopt, *this);
+        scene.player.resume = pulse.active;
+        for (size_t i = 0; i < marks.size(); ++i) marks[i]->visible = pulse.marks[i].visible;
+        for (unsigned i = 0; i < 4; ++i) {
+            const auto wave = i < 3 ? pulse.waves[i] : map::SearchPulse::Wave{};
+            setAlpha(*ringModels[i]->actor, 0, unsigned(wave.opacity / 4096));
+            ringModels[i]->at = {pulse.center.x, pulse.center.y + wave.height, pulse.center.z};
+            ringModels[i]->scale = {pulse.scale, pulse.scale, pulse.scale};
+        }
+    }
+    ScreenPoint project(Vector3 at) const { return world.view.project(at); }
+    int markHeight(unsigned i) const { return marks[i]->position[1]; }
+    void message(int event) { scene.tasks.queue(scene.field, uint16_t(event)); }
     void show(unsigned clip) { flats.play(*pet, clip, true); }
     std::optional<int> ground(Vector3 at, bool up) {
         if (const auto hit = scene.player.roomGround->probe(at, up)) return hit->coordinates.y;
@@ -420,6 +468,8 @@ private:
     }
 
     void enter() {
+        bossFiles();
+        map::returnFromBattle(save, scene.field, storage.half(0x10E4));
         const Bytes angleTable{console.memory.at(0x0207347C, 258), 258};
         if (!scene.enterRoom(angleTable, save, *this)) throw std::runtime_error("The room cannot be opened.");
         const auto room = *map::archiveName(save.location.flags, save);
@@ -464,6 +514,7 @@ private:
         placeScenery();
         placeBackdrop();
         shadows = keep(flats.open(load(fileName(0x020C8818), 1)));
+        if (save.flies) return fly(save.location.flags == 0x100);
         placePlayer();
         // 02098CD4: without a partner there is nothing to search with.
         if (const unsigned species = storage.half(0x1124); species && species <= 22) placePartner(species), search();
@@ -471,9 +522,28 @@ private:
         placeWeather();
         placePeople();
         if (save.location.flags == 0x100) placePod();
-
+        begin();
+    }
+    void begin() {
         save.location.enter(2);
         scene.objects.insert(map::Scene::Actor::player);
+    }
+    // 020A17FC and 020A1588
+    std::optional<map::Flight> flight;
+    void fly(bool pod) {
+        openPlayer(0x020C89E0);
+        flight.emplace().start(save, scene.field);
+        scene.player.actors.emplace(), scene.bosses.clear();
+        scene.flight = [this] {
+            const auto mark = BillboardWorld::mark(*hero);
+            const int begins = flight->tick(save, scene.field, scene.rig.pitchDegrees, turn & 1, mark.first, mark.second, *this);
+            if (begins) flats.play(*hero, unsigned(begins), true);
+            if (flight->stops) hero->stopped = true;
+            for (auto* flat : {hero, heroShadow}) flat->angles[0] = flight->pitch;
+            heroShadow->scale = {flight->shadowSize, flight->shadowSize, flight->shadowSize};
+        };
+        if (pod) placePod();
+        begin();
     }
     // 020A7E28 and 020A844C. Those that wait for the player have pictures of their own.
     void placeSymbols() {
@@ -526,9 +596,9 @@ private:
     static void fog(ModelWorld::Actor& a) {  // 0202EEBC
         for (unsigned i = 0; i < a.model->materials.count(); ++i) a.file[size_t(a.model->whole().data - a.file.data()) + a.model->materialRecord(i) + 13] |= 0x80;
     }
-    void addClip(Figure& figure, std::vector<uint8_t> file) {
+    void addClip(Figure& figure, std::vector<uint8_t> file, unsigned number = 0) {
         ModelWorld::Actor one;
-        world.play(one, std::move(file));
+        world.play(one, std::move(file), true, number);
         figure.clips.push_back({std::move(one.clip), one.track, 0});
         auto& mine = one.animation;
         auto& all = figure.actor->animation;
@@ -588,12 +658,15 @@ private:
         return s;
     }
     // 020A0094 and 020A118C
-    void placePlayer() {
+    void openPlayer(uint32_t file) {
         const auto items = Console::need(console.localized, 0x7CB);
         unsigned color = 0;
         for (uint32_t at = 0; at + 80 <= items.size; at += 80)
             if (items.half(at) == save.party.equipment) color = items.word(at + 0x4C) >> 16 & 3;
-        std::tie(hero, heroShadow) = pair(*keep(flats.open(load(fileName(0x020C89A4), 1), 4 + color)), 4 * 4096);
+        std::tie(hero, heroShadow) = pair(*keep(flats.open(load(fileName(file), 1), 4 + color)), 4 * 4096);
+    }
+    void placePlayer() {
+        openPlayer(0x020C89A4);
         auto s = saved();
         auto& p = scene.player;
         p.height = hero->scale[1];
@@ -619,16 +692,38 @@ private:
     }
     // 020A8FA8: the ring of the search and its waves
     void search() {
-        auto pictures = Console::unpack(Console::need(console.common, 0x82));
+        auto pictures = copy(Console::need(console.common, 0x82));
         dresses.push_back(world.textures(std::move(pictures)));
         for (unsigned i = 0; i < 4; ++i) {
             auto figure = std::make_unique<Figure>();
-            figure->actor = world.actor(Console::unpack(Console::need(console.common, 0x83)));
+            figure->actor = world.actor(copy(Console::need(console.common, 0x83)));
             ModelWorld::dress(*figure->actor, *dresses.back());
             ModelWorld::number(*figure->actor, 0, 0x33 + i);
+            ringModels[i] = figure.get();
             models.insert(models.begin(), std::move(figure));
         }
+        // 020A927C: a mark over each buried item
+        const auto kinds = Console::need(console.common, map::BuriedItems::kindFile);
+        for (unsigned i = 0; 4 * i + 8 <= kinds.size; ++i) itemKinds.push_back({int8_t(kinds.data[4 * i + 6]), int8_t(kinds.data[4 * i + 7])});
+        auto* set = keep(flats.open(load(fileName(0x020C8B54), 1)));
+        for (const auto& item : buried) {
+            auto* mark = marks.emplace_back(flats.add(*set, false));
+            put(*mark, {item.position.x, map::BuriedItems::stand(item.position, *scene.player.roomGround), item.position.z});
+            mark->angles[0] = 0xC004, mark->scale = {0x4000, 0x4000, 0x4000};
+            if (const auto clip = map::BuriedItems::clip(item.item)) mark->sequence = *clip;
+        }
+        // 020237B8: the partner's record, or that of the one the map shows instead
+        const unsigned species = storage.word(0x880) ? (storage.word(0xB4) + 1) & 0xFFFF : storage.half(0x1124);
+        const unsigned senses = Console::need(console.localized, 0x7D2).half(80 * spectrobes::speciesTableRow(species) + 78);
+        pulse.range = map::searchRange(senses >> 7 & 15), pulse.senses = senses >> 11;
+        pulse.modelRadius = int16_t(ringModels[3]->actor->model->whole().half(50));
+        pulse.marks.resize(buried.size());
     }
+    bool drawn = false;
+    map::SearchPulse pulse;
+    std::vector<map::ItemKind> itemKinds;
+    std::vector<Item*> marks;
+    std::array<Figure*, 4> ringModels{};
     // 02098FA0 and 020AA3F0
     void placePeople() {
         const auto& all = *scene.player.actors;
@@ -637,8 +732,14 @@ private:
             const auto spawn = scene.room.spawn(i);
             // Without a picture it is only a place where something can be looked at.
             if (!spawn || scene.room.definitions[i].resource == UINT32_MAX) continue;
+            if (spawn->kind == map::RoomActors::Kind::large) {
+                for (auto& boss : scene.bosses)
+                    if (boss.actor == i) boss.figure.look(all[i], scene.field), standBoss(boss.figure);
+                continue;
+            }
             auto& person = people[i];
             if (spawn->kind == map::RoomActors::Kind::special) {
+                person.view.alpha = 0;  // 020AB2CC leaves it at zero, so it fades in
                 // 020AB3C8 has places for a second model, but no one uses it.
                 if (spawn->model >= 29 && spawn->model < 32) person.special[0] = stand(150 - spawn->model, 147 - spawn->model);
                 continue;
@@ -665,9 +766,11 @@ private:
                 if (!header.half(26)) person.view.fadeSpecial(actor.position.z, scene.player.position.z);
                 figure->visible = person.view.visible && !actor.hidden && !actor.removed;
                 figure->at = {at.x, at.y, at.z};
-                for (unsigned k = 0; k < figure->actor->model->materials.count(); ++k) setAlpha(*figure->actor, k, unsigned(person.view.alpha));
+                for (unsigned k = 0; !header.half(26) && k < figure->actor->model->materials.count(); ++k) setAlpha(*figure->actor, k, unsigned(person.view.alpha));
             }
             if (!person.body) continue;
+            // Before the distance is looked at (020A9C4C), so that everyone takes the first pose in the first frame
+            if (person.view.change(actor.clip, !(turn & 1))) flats.play(*person.body, actor.clip, true);
             if (!header.half(26)) person.view.fade(actor.position.z, scene.player.position.z, person.shadowed);
             person.body->visible = !actor.hidden && !actor.removed && person.view.visible;
             person.shadow->visible = person.body->visible && person.shadowed && person.view.shadow;
@@ -676,8 +779,69 @@ private:
             const auto at = map::ActorView::place(actor.position, offset, person.body->scale[1]);
             put(*person.body, at.model), put(*person.shadow, at.shadow);
             for (auto* flat : {person.body, person.shadow}) flat->angles[0] = person.fixed ? uint16_t(0) : uint16_t(0xFFFF - scene.rig.pitchDegrees * 182);
-            if (person.view.change(actor.clip, !(turn & 1))) flats.play(*person.body, actor.clip, true);
         }
+    }
+    // The bosses that stand in a room (020AFE10, 020B0028 and 020AFCE4) have the models of their battles.
+    struct Standing { Figure* figure; uint16_t model; };
+    std::vector<Standing> standing;
+    Bytes enemyRecord(unsigned enemy) const {  // 02022E78
+        return {console.memory.at(console.memory.word(0x020836E8 + 4 * *spectrobes::speciesRow(3, enemy)), 200), 200};
+    }
+    void standBoss(map::BossFigure& boss) {
+        if (!boss.model) return;
+        auto* figure = stand(boss.model, boss.texture);
+        figure->scale = {map::BossFigure::scale, map::BossFigure::scale, map::BossFigure::scale};
+        if (boss.clipFile) {
+            const auto record = enemyRecord(boss.enemyNumber);
+            for (unsigned i = 0; i < 4; ++i)
+                if (const unsigned file = record.half(16 + 2 * i))
+                    if (const int number = int16_t(record.half(24 + 8 * unsigned(boss.action) + 2 * i)); number >= 0)
+                        addClip(*figure, copy(Console::need(console.common, file)), unsigned(number));
+        }
+        standing.push_back({figure, boss.model});
+    }
+    void showBosses() {
+        for (size_t i = 0; i < standing.size(); ++i) {
+            Figure*& figure = standing[i].figure;
+            uint16_t& model = standing[i].model;
+            auto& boss = scene.bosses[i].figure;
+            const bool falls = model != boss.model;  // it leaves its body behind
+            if (falls) {
+                const auto old = std::find_if(models.begin(), models.end(), [&](const auto& m) { return m.get() == figure; });
+                models.erase(old);
+                figure = stand(model = boss.model, boss.texture);
+                figure->scale = {map::BossFigure::scale, map::BossFigure::scale, map::BossFigure::scale};
+            }
+            // The original places the body one frame late, so that the boss blinks.
+            if (!falls || BillboardWorld::steady) figure->at = {boss.displayed.x, boss.displayed.y, boss.displayed.z};
+            figure->visible = boss.drawn;
+            for (auto& c : figure->clips) c.track.playing = boss.clip.playing, c.track.loop = boss.clip.loop, c.track.speed = boss.clip.speed;
+            if (!figure->clips.empty()) figure->clips[0].track.frame = boss.clip.frame;
+            for (unsigned k = 0; k < figure->actor->model->materials.count(); ++k) {
+                if (!falls && (!scene.field.bossEvent || !boss.diffuse)) setAlpha(*figure->actor, k, boss.alpha);
+                if (scene.field.bossEvent && boss.action == map::BossFigure::Action::wait) setDiffuse(*figure->actor, k, boss.diffuse);
+            }
+        }
+    }
+    static void setDiffuse(ModelWorld::Actor& a, unsigned material, unsigned color) {  // 0202F3A0
+        auto* at = a.file.data() + size_t(a.model->whole().data - a.file.data()) + a.model->materialRecord(material) + 4;
+        at[0] = uint8_t(color), at[1] = uint8_t((at[1] & 0x80) | color >> 8);
+    }
+    void bossFiles() {
+        auto& files = scene.bossFiles;
+        files.modelRecord = [this](uint16_t enemy) { return enemyRecord(enemy); };
+        files.clipLength = [this](uint16_t file, int16_t number) -> std::optional<uint16_t> {
+            const auto clip = spectrobes::JointClip::open(Console::need(console.common, file), unsigned(number));
+            if (!clip) return {};
+            return uint16_t(clip->frames());
+        };
+        files.diffuse = [this](uint16_t model) {
+            const auto file = Console::unpack(Console::need(console.common, model));
+            const auto open = spectrobes::Model::open({file.data(), file.size()});
+            if (!open) return uint16_t(0);
+            const auto* at = open->whole().data + open->materialRecord(0) + 4;
+            return uint16_t((at[0] | at[1] << 8) & 0x7FFF);
+        };
     }
     // 020ACCA0: the pod that heals, which is drawn last
     void placePod() {

@@ -69,6 +69,11 @@ struct FieldBattle {
         const bool resume = argument & 2;
         scene.combat.comboSide = save.half(0x10DC);
         scene.combat.combo = save.half(0x10DE);
+        if (resume) {
+            const auto clock = [&](size_t at) { return Clock{save.data[at], save.data[at + 1], save.data[at + 2], save.data[at + 3]}; };
+            scene.combat.timer = clock(0x10D0), scene.combat.elapsed = clock(0x10D4);
+            scene.seed = save.word(0x10D8), scene.randomWord = save.data[0x10B0], scene.randomSlot = save.data[0x10B1];
+        }
         scene.begin(Mode(save.half(0x10AA)), argument);
         scene.combat.local = local;
         scene.camera = CameraRig(local);
@@ -89,6 +94,30 @@ struct FieldBattle {
             scene.records.sides[side].battleFlags = record.half(786);
             scene.records.sides[side].damageTaken = record.word(860);
         }
+    }
+
+    // 0209C4DC, and what the battle itself changes in the shared state, for an Ultimate and the battle after it. The scene has
+    // the health and the stages, the teams the rest.
+    void store(const Scene& scene, uint8_t* save) const {
+        const auto half = [&](size_t at, unsigned v) { save[at] = uint8_t(v), save[at + 1] = uint8_t(v >> 8); };
+        const auto word = [&](size_t at, uint32_t v) { half(at, v & 0xFFFF), half(at + 2, v >> 16); };
+        for (unsigned side = 0; side < 2; ++side) {
+            const size_t record = 2448 + 888 * side;
+            const auto& notes = scene.records.sides[side];
+            const auto& pad = scene.actions[side];
+            Lineup team = teams[side];
+            team.stages = {notes.attackStage, notes.defenseStage, notes.speedStage, notes.reserveStage};
+            for (unsigned i = 0; i < 3; ++i) team.members[i].hp = scene.combat.teams[side].hp[i];
+            team.encode(save + record);
+            half(record + 786, notes.battleFlags), word(record + 792, uint32_t(pad.charge)), word(record + 796, uint32_t(pad.reserve));
+            half(record + 802, pad.selectedPartner), half(record + 810, pad.lock), half(record + 814, pad.soundDelay);
+            half(record + 818, scene.combat.teams[side].variant);
+            word(record + 860, notes.damageTaken), word(record + 864, scene.records.sides[1 - side].damageTaken);
+        }
+        const auto clock = [&](size_t at, const Clock& c) { save[at] = c.frame, save[at + 1] = c.hundredths, save[at + 2] = c.seconds, save[at + 3] = c.minutes; };
+        clock(0x10D0, scene.combat.timer), clock(0x10D4, scene.combat.elapsed);
+        word(0x10D8, scene.seed), save[0x10B0] = scene.randomWord, save[0x10B1] = scene.randomSlot;
+        half(0x10DC, scene.combat.comboSide), half(0x10DE, scene.combat.combo);
     }
 
 private:

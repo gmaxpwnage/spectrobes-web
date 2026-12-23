@@ -13,11 +13,11 @@ inline void testNamePictures() {
     using P = NamePictures;
     using Kind = NameEntry::Kind;
     P::Card card{uint16_t(1 | 2 << 7 | 10 << 11), {}, {{{50, 100, 100}, {0, 0, 40}, {1, 1, 95}}}};
-    assert(P::awakened(card).size() == 6);  // two marks
-    assert(P::renamed(card).size() == 2 + 1 + 1 + 1 + 1 + 1 + 1);
+    assert(P::renamed(card).size() == 6);  // two marks
+    assert(P::awakened(card).size() == 2 + 1 + 1 + 1 + 1 + 1 + 1);
     card.traits = 1 | 1 << 3;
     card.changes = {1, 0, -2, 0};
-    assert(P::awakened(card).size() == 5);
+    assert(P::renamed(card).size() == 5);
     uint16_t map[1024]{};
     map[137] = 0x5003;
     P::renamedNumbers[0].draw(105, map);

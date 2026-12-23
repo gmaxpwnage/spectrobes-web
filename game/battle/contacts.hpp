@@ -6,21 +6,23 @@
 namespace spectrobes::battle {
 
 // 020A1C98. The two five-entry stage tables at 020E76D8 and 020E76EC
-// are identical. The second factor in every affinity pair is unity.
+// are identical. An attack without an element, the fifth row of the
+// pairs, ignores the defense.
 inline int damage(const Actor& source, const Unit& target, const Records& records) {
     constexpr int stages[] = {3482, 3686, 4096, 4506, 4710};
-    constexpr int affinity[4][4] = {
+    constexpr int affinity[5][4] = {
         {4096, 4096, 4096, 4096},
         {4096, 4096, 5120, 3072},
         {4096, 3072, 4096, 5120},
-        {4096, 5120, 3072, 4096}
+        {4096, 5120, 3072, 4096},
+        {4096, 4096, 4096, 4096}
     };
     const auto attackStage = records.sides[source.side].attackStage;
     const auto defenseStage = records.sides[target.side].defenseStage;
     int attack = source.power * stages[attackStage + 2];
     attack = fixedProduct(attack, affinity[source.affinity][target.affinity]);
     attack = fixedProduct(attack, source.multiplier);
-    const int defense = target.defense * stages[defenseStage + 2];
+    const int defense = source.affinity == 4 ? 0 : target.defense * stages[defenseStage + 2];
     int amount = fixedProduct(2 * attack - defense, 1024);
     if (target.kind != 3 && target.guarding())
         amount = fixedProduct(amount, 2048);

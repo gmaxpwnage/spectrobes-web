@@ -52,6 +52,15 @@ public:
     // Once per frame. The player can release Spectrobes after event 162.
     template <class Play>
     void update(const Input& input, Collection& collection, Team& team, bool mayRelease, Play&& play) {
+        const bool leaves = current == Step::leave || current == Step::closed;
+        act(input, collection, team, mayRelease, play);
+        if (leaves) return;
+        turn(input, collection, play);
+        tiles.scroll(held, input, play);
+    }
+    // 0209F10C alone. The sprites of the tabs and of the bar do the rest: they call the two functions below.
+    template <class Play>
+    void act(const Input& input, Collection& collection, Team& team, bool mayRelease, Play&& play) {
         switch (current) {
         case Step::choose:
             if (held == Pen::free) press(input, play);
@@ -76,10 +85,14 @@ public:
         case Step::closed: return;
         }
         if (tabWait) --tabWait;
-
-        turn(input, collection, play);
-        tiles.scroll(held, input, play);
     }
+    void turnTo(Order other, const Collection& collection) {
+        sorted = other;
+        tabWait = 8;
+        sort(collection);
+    }
+    void scrollTo(int place) { tiles.scrolled = place; }
+    int limit() const { return tiles.limit; }
 
 private:
     Purpose purpose;
@@ -199,9 +212,7 @@ private:
     void turn(const Input& input, const Collection& collection, Play&& play) {
         const auto tab = Order(input.x / 24);
         if (purpose == Purpose::parts || held != Pen::tab || tabWait || tab > Order::level || tab == sorted) return;
-        sorted = tab;
-        tabWait = 8;
-        sort(collection);
+        turnTo(tab, collection);
         play(Sound::move);
     }
 

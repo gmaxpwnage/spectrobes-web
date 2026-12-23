@@ -4,7 +4,9 @@ The goal is readable, behaviorally equivalent source. Names are descriptive work
 
 ## Running the recovered code
 
-`app/` runs recovered scenes without the original program's instructions and without an emulated processor. It starts with the logos and the title, and leads through a new game and the planet selection into the field: rooms, conversations, doors, the landing on the station and saving there. The picture book runs too. The movie, battles, excavation, the lab, menus and sound are not connected yet; the page says so and goes back to the room.
+`app/` runs the recovered game without the original program's instructions and without an emulated processor, from the logos to the credits: the films, the title, a new game, the planet selection and flights, the field with its story events, excavation, awakening, the lab with the incubator and the storage, battles with their Ultimate attacks, courses, the shops, the card reader, the puzzle of planet P6, the fossil slides, the picture book, all menus of the start screen, and saving, with music, sounds and voices. Hold B on the page to blow into the microphone.
+
+Not connected are the parts that need a second console or Nintendo's server: trades and games over the wireless link (overlay 7), and the Wi-Fi scene (overlay 11). Their rules are in `game/`. The page says so and goes back to where the player was.
 
 ```sh
 bash app/build.sh                            # needs em++, or its command in EMXX
@@ -16,11 +18,14 @@ The page uses `Spectrobes.nds` of the checkout when it is served on the same com
 - [cartridge.hpp](../app/cartridge.hpp) unpacks the program and the overlays and finds files by name.
 - [memory.hpp](../app/memory.hpp) is the console's memory at its addresses, with a heap that is emptied between scenes.
 - [engine.hpp](../app/engine.hpp) answers the hosts of a scene: files of both packs, text, transfers and the blank.
-- The page draws both 2D and 3D with WebGL2. [display.hpp](../app/display.hpp) is a slower version of the 2D part that the tests use as a reference.
+- The page draws both 2D and 3D with WebGL2. It can smooth edges (4x MSAA), filter textures and mix colors without banding; with all of this off the picture is that of the original. "Steady characters" uses the shift of a sprite's step at once, where the original is a frame late and twitches. It also keeps Rallen walking in the walks of events: where the straight way leaves the ground, the original holds him (0209EA6C) and moves him the whole way, up to 12 tiles, in the last frames. [display.hpp](../app/display.hpp) is a slower version of the 2D part that the tests use as a reference.
 - [storage.hpp](../app/storage.hpp) holds the game's state and the save chip. The page keeps the chip in the browser's storage.
-- [map_screen.hpp](../app/map_screen.hpp) and [map_dialogue.hpp](../app/map_dialogue.hpp) are the field, [backup_screen.hpp](../app/backup_screen.hpp) is the save screen.
-- The tests for [logos](../tests/logo_scene_reference.py), [title](../tests/title_scene_reference.py), [field](../tests/map_scene_reference.py) and [save screen](../tests/backup_screen_reference.py) run the original scene with real files next to the app and compare video memory, sprites, registers, 3D commands and the saved bytes.
-- Sound is not connected.
+- [map_screen.hpp](../app/map_screen.hpp) and [map_dialogue.hpp](../app/map_dialogue.hpp) are the field, [backup_screen.hpp](../app/backup_screen.hpp) is the save screen, [excavation_screen.hpp](../app/excavation_screen.hpp) the excavation, [lab_screen.hpp](../app/lab_screen.hpp) the lab's menu, [wake_screen.hpp](../app/wake_screen.hpp) the awakening and the naming screen, [team_screen.hpp](../app/team_screen.hpp) the choice of the team, [briefing_screen.hpp](../app/briefing_screen.hpp) the briefing before the first story battle, [battle_screen.hpp](../app/battle_screen.hpp) the battle and [result_screen.hpp](../app/result_screen.hpp) the scene after a victory.
+- The tests for [logos](../tests/logo_scene_reference.py), [title](../tests/title_scene_reference.py), [field](../tests/map_scene_reference.py), [excavation](../tests/excavation_scene_reference.py), [lab](../tests/lab_scene_reference.py), [awakening](../tests/awakening_scene_reference.py), [team](../tests/team_scene_reference.py), [battle](../tests/battle_scene_reference.py), [victory](../tests/result_scene_reference.py) and [save screen](../tests/backup_screen_reference.py) run the original scene with real files next to the app and compare video memory, sprites, registers, 3D commands and the saved bytes.
+- The random numbers go on from scene to scene (02075070 and 02075074), as only the power-on routine sets them. So does the color of text (0208A758). `gameRepeat(1)` starts every scene as if the console was just turned on, for tests.
+- At power-on 02011930 takes the language of the console to save+0x1C60, English in place of Japanese. The app sets English. Pictures with words have no entry for 0.
+- [speaker.hpp](../app/speaker.hpp) mixes the sound. The page asks for as many samples as each frame has, and a worklet plays them. See [Sound](#sound).
+- The other scenes each have a file with the name of the scene: `chambers`, `chamber`, `parts`, `lights`, `minerals`, `moving` and `evolution` for the incubator, `mobile`, `status`, `items`, `gear`, `squad`, `stock`, `rename`, `viewer` and `cube` for the menus and lists, `shop`, `card`, `course`, `ultimate`, `puzzle`, `slides`, `credits` and `movie`. Each has a comparison in `tests/` with the original scene, in the way of the first ones. Only the way from the film to the scene after it, and the picture book as the lab opens it, are not compared as a whole.
 
 ## Source boundaries
 
@@ -191,7 +196,7 @@ The [comparison](../tests/tool_reference.py) runs 15,460 ticks of the nine tools
 
 ### From the map to the result
 
-A dig starts with the partner's [search](../game/map/search.hpp) on the map (020A86C4 in overlay 1). A ring grows around the player until it reaches the partner's range, which depends on four bits of its species record. It then marks every buried item in range that the partner can sense. Tapping a mark requests the excavation and records the item as dug up. A bag with 99 fossils refuses fossils but not minerals.
+A dig starts with the partner's [search](../game/map/search.hpp) on the map (020A86C4 in overlay 1). A ring grows around the partner until it reaches the partner's range, which depends on four bits of its species record. It then marks every buried item in range that the partner can sense. Tapping a mark requests the excavation and records the item as dug up. A bag with 99 fossils refuses fossils but not minerals. In the app, hold W or the pen on the partner. The field comparison runs 28 searches with all 22 partners next to the original, among them digs and full bags.
 
 The item crosses to overlay 5 as a 16-bit [find code](../game/find_code.hpp) at save+0x10EC.
 
@@ -210,6 +215,16 @@ The [search comparison](../tests/search_reference.py) runs about 23,000 ticks wi
 The [sprites and files of the cleaning screen](../game/excavation/cleaning_pictures.hpp) (02095A00, 0209DA7C, 0209DCB8, 0209E300, 0209ED28) include what the screen reads at its start: the tools that the player owns, the three at hand and the rank by experience. The [comparison](../tests/cleaning_pictures_reference.py) covers 1,000 starts.
 
 The [effects of that screen](../game/excavation/cleaning_effects.hpp) (0209ABDC to 0209C048) are flat textured shapes: the soil, the layers of rock with 40 triangles each, up to 256 crumbs, the breath of the player and the four tools with an effect. The [comparison](../tests/cleaning_effects_reference.py) reads the commands that the original sends to the geometry engine and rebuilds the shapes from them.
+
+In the app the scene is [excavation_screen.hpp](../app/excavation_screen.hpp): the files (raw in the localized pack), the 3D space, the soil's texture that digging changes, and the pictures that follow the rules. Hold W to scan and B to blow into the microphone. Some details only showed with the whole scene:
+
+- While digging, the percentage counts from the soil unless tool 3 or 5 was the last one used. Selecting tool 5 is not enough (02096C24 reads +0x16A84), although the result asks for the selected tool.
+- The soil and the solvent are written at 0x06820000 during the blank, a second address of the texture memory. The light of tool 3 begins left of the field, and what it clears there goes nowhere.
+- The model that was loaded last is drawn first, so the order changes when tool 3 breaks a find.
+- A spark that is over still sends its place, without a shape or a pop.
+- Reflections (0202C304) also need the turn of the camera when that is part of the projection.
+
+The [comparison](../tests/excavation_scene_reference.py) plays 15 finds in about 11,000 frames: every tool, scanning, blowing, the panel, both dialogs, broken finds, a perfect one and minerals. Video memory, textures, sprites, registers, 3D commands and the state afterwards are the same.
 
 ### Awakening and naming
 
@@ -238,6 +253,8 @@ The differential harness runs 588 carousel cases, 128 profile and variant combin
 [AwakeningScreen](../game/excavation/awakening_screen.hpp) lists the files, background registers and first sprites of the entry (020A8434), the selection (020A8118), listening (020A4094, 020A3ADC) and the reveal (020A3DD8). Flag 329 unlocks the timed way to call and changes the screen colors. The reveal of a fossil with a custom part also prepares text 0x4C4 on main background 3, which appears once the Spectrobe has stood for 240 ticks and stays until the player taps. The scene opens dark and takes no input before both screens have faded in.
 
 The [screen comparison](../tests/awakening_screen_reference.py) runs 320 screens and 168,906 sprite placements.
+
+In the app the scene is [wake_screen.hpp](../app/wake_screen.hpp). The [scene comparison](../tests/awakening_scene_reference.py) plays ten visits, from the list to the named Spectrobe: calls that are too quiet, in another color and with a custom part, a refused name, every page of the keyboard, a full storage and an empty list. After each frame both screens and all 3D commands are the same, and at the end the state and the storage. The keyboard sends 4,096 or 12,288 bytes of a sheet even where the sheet is shorter (0x63D has 3,328), so leftover memory lands in tiles that nothing shows. The app sends zeros there.
 
 A fossil becomes a Spectrobe in three steps, all in [awakened_record.hpp](../game/excavation/awakened_record.hpp). 020A55D0 fills the record: the fossil's quality in percent scales the three bonuses. 020A5440 suggests a name from two letters and a running number, such as `VI_012`. After the name is confirmed, 020AA660 stores the record and hands out the custom part.
 
@@ -375,9 +392,20 @@ The additional comparisons exercise 1,600 dialog updates, 1,000 follow-up tasks,
 
 The [ROM-free title replay](../tests/title_replay.hpp) exercises two paths into the opening movie. With no save, it confirms the initial selection. With a save, it rotates to slot zero, confirms the dialog and waits for a simulated write. Both paths run the real transition state machines in the portable code. The cartridge comparisons separately check 1,600 calibration replay frames, 1,535 roster cases, 1,612 grid frames, 757 capture steps, 1,469 model transforms, 640 independent projected touches and 684 touches with calculated centers.
 
+## Sound
+
+The game's requests, the music driver of the second processor and the sound hardware are recovered in four layers.
+
+- [sound_archive.hpp](../game/sound_archive.hpp) reads `Sound/sound_data.sdat`: 54 songs, the sets of effects, banks, waves and the streams of the battles.
+- [sound_driver.hpp](../game/sound_driver.hpp) is the driver of the second processor (037FEE78 to 038026D3): sixteen players with their tracks, and sixteen channels with envelopes, sweeps and vibrato.
+- [sound_mixer.hpp](../game/sound_mixer.hpp) is the hardware: waves of 8 and 16 bits, ADPCM, square waves and noise.
+- [sound_library.hpp](../game/sound_library.hpp) is what the game calls: nine handles, effects (0202752C), songs (020275C8), stopping and fading, volumes, and the one stream. Handle 0 holds the music. Each scene names the groups of banks that it needs in its row at 02073DE0.
+
+The [driver comparison](../tests/sound_reference.py) plays all songs and all effects of the first set in the original's driver and compares the registers of all channels after each tick. In the scene comparisons both sides list every request, and [the harness](../tests/scene_harness.py) compares the lists after each frame. With `SOUNDS=list` it prints the differences and goes on.
+
 ## ARM9 overlay 1 — movies and map exits
 
-[Movie](../game/movie.hpp) recovers the update at 020B0434, local fade and skip tasks at 020B1020–020B126C, and mono and stereo scheduling at 020B0868 and 020B056C. The three VXDS headers give 256 × 192, 24 frames per second and 48 kHz mono audio. The stereo branch is tested with synthetic packets. The scheduler prebuffers four frames, uses 128-sample blocks and permits a single skipped frame when the audio queue runs low. The host supplies decoded packets and waits for device clocks.
+[Movie](../game/movie.hpp) recovers the update at 020B0434, local fade and skip tasks at 020B1020–020B126C, and mono and stereo scheduling at 020B0868 and 020B056C. The three VXDS headers give 256 × 192, 24 frames per second and 48 kHz mono audio. The stereo branch is tested with synthetic packets. The scheduler prebuffers four frames, uses 128-sample blocks and permits a single skipped frame when the audio queue runs low. The [decoder](../game/movie_decoder.hpp) (02001CC8 and the fast code at 01FF8000) builds a picture of blocks of 16 × 16 that split down to 2 × 2. They are copied from one of the last three pictures or guessed from their neighbors, and corrected by a 4 × 4 transform. The sound is a voice codec with a filter of eight coefficients. The [comparison](../tests/movie_decoder_reference.py) decodes the films on both sides. The host supplies decoded packets and waits for device clocks.
 
 | Saved scene | Clip | Completion |
 | --- | --- | --- |
@@ -461,7 +489,7 @@ The fields that planet_selection.hpp names by their use on exit are bodies and p
 - **Story entries.** At event 152 the screen opens in state 17 with planet 3 and mode 2. At event 618 it opens in state 17 with planet 2 and mode 3. Any other event starts in state 0.
 - **End (020B1E70).** If the screen was entered from scene 0 it returns there, otherwise it stays in scene 12. Without flag 153 the event becomes 153. Event 618 puts the player in scene 14 at flags 0x1100, position (0xA0000, 0, −0x50000). Flag 196 without 197 sets event 197, and flag 229 without 230 sets event 230. If the player chose in mode 1 (object +0x1F98 and +0x1F9C both 1) and flag 240 is clear, the event becomes 10 and flag 621 is set. These checks run in this order, so a later check overrides an earlier event.
 
-The [whole screen](../app/planet_scene.hpp) runs in the app. [Its test](../tests/planet_scene_reference.py) plays the original scene with the cartridge's files and compares the 3D commands, video memory, sprites and registers of every frame: looking at the system and leaving, opening a planet, going back, the first arrival up to its conversation, and a whole journey to another planet with the state it leaves. Found on the way: 020B5EF4 copies the ship's position to model 1 after every state, the beacon's parent is the ship (020B5948), 020B2888 captures one frame of the 3D layer for the other screen, and 0202D180 turns a joint to the viewer through the camera's inverse when the camera is part of the projection matrix.
+The [whole screen](../app/planet_scene.hpp) runs in the app. [Its test](../tests/planet_scene_reference.py) plays the original scene with the cartridge's files and compares the 3D commands, video memory, sprites and registers of every frame: looking at the system and leaving, opening a planet, going back, the first arrival with its conversation, another conversation at the start, the late ship, and a whole journey to another planet with the state it leaves. Found on the way: 020B5EF4 copies the ship's position to model 1 after every state, the beacon's parent is the ship (020B5948), 020B2888 captures one frame of the 3D layer for the other screen, and 0202D180 turns a joint to the viewer through the camera's inverse when the camera is part of the projection matrix.
 
 [Planet selection tests](../tests/planet_selection_reference.py) call 020B1760, the dispatch at the end of 020B160C and 020B1E70 with heap, model and screen calls stubbed. They matched 4,000 entries, 210 story starts and 6,000 exits, 4,041 of which changed the event.
 
@@ -498,7 +526,7 @@ Pass the decompressed room directory to `Triggers::load` (020AD128). The trigger
 
 `Scene::loadRoom` builds the ground mesh, [room actors](../game/map/actors.hpp), triggers and encounter list from an archive entry. The caller keeps the angle table alive. Actor records at 0209BB58 expand to 96 bytes and retain a variable number of event arguments. Object creation at 02098FA0 passes either a resource slot or the resolved model ID, depending on the constructor. The first actor within the A-button box at 0209FD64 consumes the press even if its redirect fails. Normal and special actors turn and queue dialogue at 020A9A2C and 020AADCC. Scripted movement at 020A9C8C runs during dialogue. Normal roaming at 020A9D5C and special movement at 020AAF50 pause while the field is scripted. The host still handles rendering and screen projection. The event of an actor never changes: the index at +0x76 is only ever set to zero, and only the room loader fills the argument table.
 
-The large actors are the [bosses](../game/map/boss_figure.hpp) that stand on the map before and after their battles (020AF86C, 020AF41C). Models 35 to 41 are the enemies B101 to B701. A boss fades in within 25 units of the player. After a won battle the [return from battle](../game/map/transition.hpp) at 020983C8 sets a story flag and starts the boss event. The figure then vanishes, black first and then transparent, or plays its collapse. Only B501 leaves a body behind, which stays there afterwards. The next story event waits until this is over. After a lost battle the same function restores the player's health and moves the player home instead. Give the scene `bossFiles` before loading a room, and call `returnFromBattle` first.
+The large actors are the [bosses](../game/map/boss_figure.hpp) that stand on the map before and after their battles (020AF86C, 020AF41C). Models 35 to 41 are the enemies B101 to B701. A boss fades in within 25 units of the player. After a won battle the [return from battle](../game/map/transition.hpp) at 020983C8 sets a story flag and starts the boss event. The figure then vanishes, black first and then transparent, or plays its collapse. Only B501 leaves a body behind, which stays there afterwards. The next story event waits until this is over. After a lost battle the same function restores the player's health and moves the player home instead. Give the scene `bossFiles` before loading a room, and call `returnFromBattle` first. The app draws the bosses. The [field test](../tests/map_scene_reference.py) stands next to each of them after its battle. The original draws the body of B501 at the corner of the map for one frame; with "Steady characters" the app does not. Until battles run, `Engine::skip` counts them as won.
 
 Most rooms are a chain of strips that [roll over a horizon](../game/map/rolling_floor.hpp). The strip of the player and the next one lie flat, the one after that rises while the player walks, and all others hang down by five degrees each (0209B5AC). Positions in the game are those of the flat map. 020AB770 works out where an object has to be drawn. 52 of the 180 rooms are not cut into strips.
 
@@ -540,7 +568,7 @@ Its [comparison](../tests/scenery_reference.py) matched 24,000 visits to 57 room
 
 The [comparison](../tests/arrival_reference.py) matched 11,757 arrivals on the 73 grounds. The other 6,243 random places had no ground.
 
-[buried.hpp](../game/map/buried.hpp) fills a room with things to find (0209BD8C). Each place names up to four kinds, and a random one is taken. After most screens they come back from the save. The [comparison](../tests/buried_reference.py) matched the items of all 112 rooms that have some, with random kinds, and the models that show them.
+[buried.hpp](../game/map/buried.hpp) fills a room with things to find (0209BD8C). Each place names up to four kinds, and a random one is taken. After most screens they come back from the list at save+0xB8, which has room for 99. The [comparison](../tests/buried_reference.py) matched the items of all 112 rooms that have some, with random kinds, and the models that show them.
 
 The shade itself is [shade.hpp](../game/map/shade.hpp). 0209A6E4 shows it (map+0x4838 = 1) and sets the alpha it eases toward (+0x4892). The callers are `changeShade` (020C1AE8) and the screen changes that wrap other scenes' scripts (the table at 020D5A64). While it is shown, 0209A70C draws it straight into the geometry engine, under the camera matrix (0208CFBC):
 - It moves two units from the camera's eye (+204) toward the point the camera looks at (+216). The way is made a unit long (02039638), then doubled (02039484, truncating).
@@ -635,7 +663,7 @@ Each event replay starts twice, with the progress bits clear and set. The replay
 
 The additional integrated room smoke test loads 180 entries and runs 60 symbol frames per entry with 550 placements. The comparison tests below check individual routines against the original instructions.
 
-The [briefing](../game/map/briefing.hpp) advances its animation at 020BE3E8 before running the fade or input task. A press or touch starts six staggered sprite movements. After the background scroll, the game draws message 1296 and accepts another press. The outgoing fade changes scene 27 to 15 and requests battle descriptor 02074E48. The comparison runs the resident task stack with display, audio and text services stubbed.
+The [briefing](../game/map/briefing.hpp) advances its animation at 020BE3E8 before running the fade or input task. A press or touch starts six staggered sprite movements. After the background scroll, the game draws message 1296 and accepts another press. The outgoing fade changes scene 27 to 15 and requests battle descriptor 02074E48. The comparison runs the resident task stack with display, audio and text services stubbed. In the app the scene is [briefing_screen.hpp](../app/briefing_screen.hpp), and its [scene comparison](../tests/briefing_scene_reference.py) checks both screens from the first frame to the battle.
 
 ## Battle scene
 
@@ -763,11 +791,11 @@ The [comparison](../tests/controls_reference.py) checks all 27 places and 25,200
 
 ### Updates of single effects
 
-A script of an effect installs the function that runs in each frame before the movement. 135 of these belong to one effect or a few copies of it (020A8320 to 020B6680, [effect_updates.hpp](../game/battle/effect_updates.hpp)). They are short and built from the same steps: straight ahead at a multiple of the sine table, along a curve, towards the target by a quarter of the angle in each frame, at or around the owner, only while the owner's action lasts, upright towards the camera, and growing or shrinking. The word at +0x2FC is a counter of their own. Four curves use it as a speed. The [comparison](../tests/effect_updates_reference.py) runs each function 200 times over random effects, owners, targets and cameras, 27,000 in all, and checks every byte of the effect with its sounds and the one new effect (020B2D50).
+A script of an effect installs the function that runs in each frame before the movement. 151 of these belong to one effect or a few copies of it (020A8320 to 020B6680, [effect_updates.hpp](../game/battle/effect_updates.hpp)). They are short and built from the same steps: straight ahead at a multiple of the sine table, along a curve, towards the target by a quarter of the angle in each frame, at or around the owner, only while the owner's action lasts, upright towards the camera, and growing or shrinking. The word at +0x2FC is a counter of their own. Four curves use it as a speed. The [comparison](../tests/effect_updates_reference.py) runs each function 200 times over random effects, owners, targets and cameras, 27,000 in all, and checks every byte of the effect with its sounds and the one new effect (020B2D50).
 
 ### Updates of single species
 
-90 more functions control fighters (020B6C40 to 020C0C94, [species.hpp](../game/battle/species.hpp)), most of them bosses. A script's command 0209D8A8 installs one that runs before the movement, 0209D888 one that decides whose turn it is. Among them are:
+98 more functions control fighters (020B6C40 to 020C0C94, [species.hpp](../game/battle/species.hpp)), most of them bosses. A script's command 0209D8A8 installs one that runs before the movement, 0209D888 one that decides whose turn it is. Among them are:
 
 - Three that circle the arena (020B6C40 to 020B7264). The leader keeps the angle and the step of a round of six in its work area at +0x45C, and the other two follow it at a third of the circle.
 - Partners that wait in a circle of 50 to 69 units for their turn (020BB474, 020BB64C, 020BB860). They choose one of two moves by whether the leader or the other partner is down to half its health.
@@ -778,6 +806,10 @@ A script of an effect installs the function that runs in each frame before the m
 Two updates look like slips of the original: 020B775C shifts an angle that is already shifted, so the fighter faces nearly the same way whatever its target does, and 020BB724 reads a pointer that it never set when the leader itself calls it. The [comparison](../tests/species_reference.py) runs 22,500 updates and checks every byte of all six fighters and four effects, the effects they launch, and the state of the turns. The bobbing of 020BDE14 uses the count of screen refreshes since the console was switched on. The native runtime counts the battle's frames instead.
 
 26 arenas turn their backdrop by 64 or 128 of 65,536 in each frame (`Stage::turn`), and four updates show a worn model only while its side has the right weapon (`Gear::tick`). A fallen partner comes back within 8 units of its leader with all of its health (020A3CD0). Two commands of the course's announcement start the battle and mark its end. A [test](../tests/battle_parts_reference.py) compares these too.
+
+### The last battles
+
+The bosses of event 250 (501, with 502 and 503 floating beside it) are protected: their initializers (020BE0E8, 020BDDBC) set flag 64 unless the player's side has used an Ultimate (bit 1 of +0x312). Without one, nothing hurts them. The floating partners move with the counter of the screen's frames at 02084558, two for each frame of the battle. After a victory at event 255 the story goes on through the events 256 to 258 to the credits, which save and lead back to the title.
 
 ### Ultimate in overlay 9
 
@@ -841,6 +873,8 @@ A lost battle saves the party and returns to the map. After a won one the reside
 
 The [comparison](../tests/result_reference.py) plays 420 results in 124,855 frames with the original steps, level sprites and labels, then compares the saved records.
 
+In the app the scene (start 020A1CA0, frame 020A19C4) is [result_screen.hpp](../app/result_screen.hpp). The battle leaves both teams in the state from save+0x990 (888 bytes a side, 112 a place), and the scene reads them there. The [scene comparison](../tests/result_scene_reference.py) plays six victories in 2,998 frames: growth, a partner that fell, a used item, no partners, and a course that goes on, is left or ends. It also compares the saved state and where the scene leads.
+
 ### Score of a course
 
 Its pictures are in [result_sprites.hpp](../game/battle/result_sprites.hpp): six icons with their names and health on the upper screen, and on the lower one the two partners with their numbers, bars and gained points. A trait's bar is 88 pixels wide for 100 points. Once no more points are needed it is shown full in another palette. An attack or defense counts up to its limit, a health to the limit in the species' row. The [comparison](../tests/result_sprites_reference.py) matched 120,000 updates of the 50 callbacks and the 62 placements of 020A1DB8.
@@ -880,6 +914,13 @@ The pictures of both screens are in [roster_sprites.hpp](../game/battle/roster_s
 The [comparison](../tests/roster_sprites_reference.py) runs all 128 callbacks on random states, storage, pens and keys with drawing, sounds and the list's own routines stubbed and recorded. It matched 128,000 updates in eight seeds, each byte of the sprite, the state and the records, and the 154 placements of 02096C14, 02097264 and 020971B8. The recorded run uses 32,000. The same harness checks the 34 placements of the status display of `Seq_TeamSelMB` (020CF75C).
 
 The Spectrobe under the pen turns on the upper screen. It is the same [display](../game/battle/team_display.hpp) as in `Seq_TeamSelMB`, see [When the link fails](#when-the-link-fails).
+
+In the app the scene (start 02096AA8, frame 02095A84) is [team_screen.hpp](../app/team_screen.hpp), with the lists, dragging and dropping in [roster_list.hpp](../game/battle/roster_list.hpp). The [scene comparison](../tests/team_scene_reference.py) plays five visits with 2,035 frames: the first visit, changes of the team, scrolling, the children's page and leaving with nobody. After each frame both screens and all 3D commands are the same, and at the end the state and the storage.
+
+- 02098018 loads 69 of the 76 rows of file 0x7D2 (0 to 68). An empty place asks for row 69 and reads the memory behind them, which is zero in the comparison. The app always answers 0 there. This also holds for the species from 301 on, whose rows start at 69.
+- The colors of the icons (file 0x7A4, four palettes) go to palettes 12 to 15 of slots 1, 2 and 3, over those of the scene's own files.
+- The scene ends each 3D picture with swap mode 3, not 2 as in its setup.
+- The lab stores the team when the player leaves it, not this scene.
 
 ### Viewers for the developers
 
@@ -1507,7 +1548,7 @@ c++ -std=c++17 -fPIC -shared -DREFERENCE_TEST tests/runtime.cpp -o "$testdir/run
 python3 tests/compare_runtime.py Spectrobes.nds "$testdir/runtime.so"
 ```
 
-On Windows with LLVM-MinGW use `clang++ -std=c++17 -static -shared -DREFERENCE_TEST tests/excavation.cpp -o build/field.dll "-Wl,--export-all-symbols"` and pass the DLL to the same Python script. Repeat with `tests/runtime.cpp`, `build/runtime.dll` and `tests/compare_runtime.py`.
+On Windows with LLVM-MinGW use `clang++ -std=c++17 -static -shared -fvisibility-inlines-hidden -DREFERENCE_TEST tests/excavation.cpp -o build/field.dll "-Wl,--export-all-symbols"` and pass the DLL to the same Python script. Repeat with `tests/runtime.cpp`, `build/runtime.dll` and `tests/compare_runtime.py`.
 
 For a local player build with compatible JavaScript glue, set `SPECTROBES_WASM` to the candidate WASM path when running the README benchmarks. Leave it unset to test the released package. The first extraction reproduced the release title video and audio hashes. Its initialized data differed only in the embedded revision and indirect call signatures matched. Existing whole-memory snapshots still require a restore and replay check before sharing a cache key.
 

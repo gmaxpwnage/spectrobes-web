@@ -1,9 +1,10 @@
 """Runs a whole original scene on the cartridge's files, and compares the memory of both screens with the app's."""
 import ctypes as c
+import os
 from struct import pack, unpack_from
 
 from unicorn import UC_HOOK_MEM_WRITE, UC_PROT_ALL
-from unicorn.arm_const import UC_ARM_REG_R1, UC_ARM_REG_SP
+from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_R1, UC_ARM_REG_SP
 
 from screen_harness import Screen
 
@@ -130,7 +131,7 @@ class Machine(Screen):
         for at in (0x05000000, 0x06000000, 0x06200000, 0x06400000, 0x06600000, 0x07000000):
             self.arm.mem_map(at, 0x80000 if at == 0x06000000 else 0x40000, UC_PROT_ALL)
         self.arm.mem_map(TEXTURES, 0xA4000, UC_PROT_ALL)
-        self.commands = MatrixUnit()
+        self.commands, self.heard, self.heard_at, self.asked = MatrixUnit(), [], [], []
         self.arm.hook_add(UC_HOOK_MEM_WRITE, lambda uc, access, at, size, value, user: self.commands.write(at, value & 0xFFFFFFFF),
                           begin=0x04000400, end=0x040005FF)
         self.arm.mem_map(0x01FF8000, 0x8000, UC_PROT_ALL)  # code in the fast memory
@@ -160,6 +161,21 @@ class Machine(Screen):
             0x020200F4: lambda scene, a: setattr(self, 'left', scene),
             0x020200B8: lambda scene, a: setattr(self, 'left', scene),
         }
+
+    def install(self, stubs=()):
+        """Whatever a scene says about them, the requests for sounds are always noted, as game/sound_library.hpp does."""
+        self.stubs.update(stubs)
+        def hear(*request):
+            self.asked.append((*request, 0, 0, 0)[:4]), self.heard.append(self.asked[-1]), self.heard_at.append(hex(self.arm.reg_read(UC_ARM_REG_LR)))
+        sign = lambda v: c.c_int32(v).value
+        super().install({
+            0x0202752C: lambda handle, bank, number: hear(1, handle, bank, sign(number)) or 1,
+            0x020275C8: lambda handle, song: hear(2, handle, sign(song)),
+            0x02027584: lambda handle: hear(3, handle, 1), 0x02027544: lambda handle, frames: hear(3, handle, frames),
+            0x0202751C: lambda bank, number: hear(4, bank, number), 0x02027510: lambda bank, number, frames: hear(4, bank, number, frames),
+            0x02037E00: lambda handle, number: hear(5, number), 0x02037DD4: lambda handle, frames: hear(6, frames),
+            0x02027630: lambda handle, volume: hear(7, handle, volume), 0x02034244: lambda frames: hear(9, frames),
+            0x0203415C: lambda handle, volume, frames: hear(8, (handle - 0x0208CEEC) // 8, volume, frames)})
 
     def send(self, a, port, n):
         for word in unpack_from(f'<{n // 4}I', self.get(a, n)):
@@ -236,6 +252,7 @@ class Machine(Screen):
         self.write(0x02089AF4, pack('<I', SAVE))
         self.write(SAVE + 0x1C64, pack('<2I', PATHS, 0x0205F8B8))
         self.heap, self.left = WORK, None
+        self.heard, self.heard_at, self.asked = [], [], []
         self.queue.clear()
         self.put(TEXTURES, bytes(0xA4000))
         self.commands = MatrixUnit()
@@ -307,14 +324,17 @@ class Compared:
         native.gameProblem.restype = c.c_char_p
         dump = bytes(rom.save())
         self.done(native.gameLoad(dump, len(dump)))
+        native.gameRepeat(1)  # A Machine starts each scene as if it was just turned on.
         self.buffer, self.registers = (c.c_uint8 * 0x80000)(), (c.c_uint16 * 18)()
         self.sent = (c.c_uint32 * 0x40000)()
+        self.asked = (c.c_int32 * 0x20000)()
 
     def done(self, result):
         assert result >= 0, self.native.gameProblem()
         return result
 
     def check(self, scene, *where, textures=False):
+        self.check_sounds(scene, *where)
         for at, size in (*SPACES, *TEXTURE_SPACES) if textures else SPACES:
             self.done(self.native.gameMemory(at, size, self.buffer))
             mine, theirs = bytes(memoryview(self.buffer)[:size]), scene.get(at, size)
@@ -328,12 +348,30 @@ class Compared:
                       *unpack_from('<3H', state, 0x50), *unpack_from('<H', state, 0x6C)]
             assert list(self.registers) == theirs, (*where, lower, list(map(hex, self.registers)), list(map(hex, theirs)))
 
+    def check_sounds(self, scene, *where):
+        """Both asked for the same sounds since the last call."""
+        count = self.done(self.native.gameAsked(self.asked, len(self.asked)))
+        mine = [tuple(self.asked[4 * i:4 * i + 4]) for i in range(count)]
+        theirs, places = scene.heard, scene.heard_at
+        scene.heard, scene.heard_at = [], []
+        if mine != theirs:
+            if os.environ.get('SOUNDS') == 'list':
+                return print('SOUNDS', where, mine, [*zip(theirs, places)])
+            raise AssertionError((*where, 'sounds', mine, [*zip(theirs, places)]))
+
     def check_commands(self, scene, *where):
         """The geometry engine got the same commands since the last call."""
         size = self.native.gameCommands(self.sent, len(self.sent))
         assert size <= len(self.sent), size
         mine = list(self.sent[:size])
-        theirs = [word for op, values in scene.commands.done if op for word in (op, *values)]
+        theirs, mode = [], 0
+        for op, values in scene.commands.done:
+            mode = values[0] & 3 if op == 0x10 else mode
+            if op == 0x17 and mode == 2:  # mixed directions have no place, only what was on the stack
+                at = len(theirs) + 10
+                values = *values[:9], *(0 if v not in mine[at + i:at + i + 1] and (v < 4096 or 0x02000000 <= v < 0x02400000) else v
+                                        for i, v in enumerate(values[9:]))
+            theirs += (op, *values) if op else ()
         scene.commands.done.clear()
         assert not scene.commands.pending, scene.commands.pending
         if mine != theirs:

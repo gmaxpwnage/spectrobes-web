@@ -3,6 +3,7 @@
 #pragma once
 
 #include "../game/title/menu_pictures.hpp"
+#include "microphone_page.hpp"
 #include "../game/title/presentation.hpp"
 #include "../game/title/save_summary.hpp"
 #include "message_box.hpp"
@@ -18,6 +19,7 @@ public:
         : console(c), save(s), world((c.begin(6), c), 0x20000, 0x4000), sprites(0x80), spriteHost(c.spriteHost()) {
         state.begin(menuEntry ? title::Scene::titleMenu : title::Scene::title, save.half(0x1636));
         state.arrows.fill(256 << 16);
+        state.options.slider.gain = save.word(0x1594);
         auto& menu = state.controller.menu;
         menu.blend = 0xC4, menu.weights = 0;
         // 02098F08. The second part of the display is above.
@@ -30,6 +32,7 @@ public:
         world.display.control = 0x39;
         const uint16_t edges[]{0x7FFF, 0x001F, 0x03E0, 0x7C00};
         std::copy_n(edges, 4, world.display.edges.begin());
+        console.sound(0, menuEntry ? 25 : 1);
         finish();
     }
 
@@ -55,11 +58,17 @@ public:
             state.rewardCount = save.state[0x1504 + 33], state.hasBackup = true;
             state.controller.menu.prompt.saveState = save.half(0x1636);
         }
+        if (task == Task::waitGain) answer = save.poll(Job::saveOptions);
         const bool stopped = box && box->failed();
         if (stopped) answer = title::SceneState::stopped;
         const auto hit = [&](int index, Point pen) { return models.hit(state.controller, world.view, index, pen); };
         auto service = [&](title::Action action, int a = 0, int b = 0, int c_ = 0, int d = 0) { act(input, action, a, b, c_, d); };
+        if (auto& call = state.options.calibration; call.phase == title::Calibration::listen) {
+            loudness = std::clamp(loudness + (in.blowing ? 96 : -160), 0, 5119);
+            call.samples.fill(int16_t(loudness ? 1024 + loudness : 0));
+        }
         state.tick(answer, input, hit, service);
+        if (microphone) microphone->update(state.options, state.controller.menu.options == title::Options::close);
         if (stopped && (input.touched || input.pressed & 1)) box->turnPage();
         // 020A22B0: the letters of the intro, until they stand
         if (pictures.letters[0] && !landed)
@@ -81,7 +90,8 @@ public:
         finish();
         save.setHalf(0x1636, state.controller.menu.prompt.saveState);
         if (!state.tasks.atRoot()) return true;
-        leave();
+        if (demo()) save.setHalf(0x7C, save.half(0x7A)), save.setHalf(0x7A, 17);
+        else leave();
         return false;
     }
     const ScreenRegisters& registers(bool second) const override { return second ? bottom : top; }
@@ -92,6 +102,7 @@ public:
 
     // What the player chose, once the scene is over (020993A8)
     struct Choice { unsigned page, entry; };
+    bool demo() const { return !state.exitRequested; }  // nobody touched anything for a while
     Choice choice() const { return {state.controller.menu.page, state.exitSelection}; }
 
 private:
@@ -109,6 +120,9 @@ private:
     title::ModelView models;
     title::MenuPictures pictures;
     sprites::Sprite* marker = nullptr;
+    std::unique_ptr<MicrophonePage> microphone;
+    int loudness = 0;
+    bool texts = false, described = false;  // which of the backgrounds are in the original's memory
     title::Capture capture;
     std::unique_ptr<MessageBox> box;
     std::vector<uint16_t> gift;
@@ -263,12 +277,48 @@ private:
             case Action::unloadPage: unloadPage(); break;
             case Action::loadPage: loadPage(a); break;
             case Action::updateMenu: updateModels(); break;
-            case Action::sound: case Action::confirmSound: case Action::stopSound: break;
-            // There is no microphone yet.
-            case Action::setupMic: case Action::startMic: case Action::stopMic: case Action::setGain: break;
+            case Action::sound: case Action::confirmSound: console.sound(unsigned(a), unsigned(b)); break;
+            case Action::stopSound: console.sounds().stop(int(a)); break;
+            case Action::setupMic: case Action::startMic: case Action::stopMic: break;
+            case Action::setGain:
+                save.setWord(0x1594, uint32_t(a));
+                if (microphone) microphone->showGain(unsigned(a));
+                break;
+            case Action::showMeter: case Action::hideMeter: microphone->toggle(action == Action::showMeter); break;
+            case Action::enterLastPage:  // 020A0770
+                sendCommon(0x673, 20), bottom.layers[2] = 0x2118;
+                if (texts) sendCommon(0x672, 18), bottom.layers[0] = 0x2219;
+                break;
+            case Action::openCalibration:
+                microphone = std::make_unique<MicrophonePage>(console, state.options.slider, [&](int x, int y, uint32_t look) { return addSprite(false, x, y, look); });
+                pictures.turnArrows(true), state.arrows.fill(title::MenuPictures::row);
+                pictures.visible = 0;
+                console.sounds().volume(0, 0);
+                break;
+            case Action::closeCalibration:
+                microphone->close(), microphone.reset();
+                for (auto* s : pictures.labels) s->y = title::MenuPictures::away;
+                pictures.turnArrows(false), state.arrows.fill(title::MenuPictures::away);
+                console.sounds().volume(0, 127);
+                break;
+            case Action::saveGain: save.session.beginSave(nullptr, uint32_t(a), 2); break;
+            case Action::restoreMenu:  // 020A07E4
+                if (described) sendCommon(0x671, 20);
+                if (!texts) break;
+                for (const auto [file, slot] : {std::pair{0x6A4u, 20u}, {0x6A5u, 18u}}) {
+                    const auto data = Console::need(console.localized, file);
+                    console.send(data.data, console.slot(slot), uint32_t(data.size));
+                }
+                bottom.layers[2] = 0x2104, bottom.layers[0] = 0x2205;
+                break;
             default: throw std::runtime_error("The title needs a step that is not connected yet: " + std::to_string(int(action)));
         }
         (void)c, (void)d;
+    }
+
+    void sendCommon(unsigned file, unsigned slot) {
+        const auto data = Console::need(console.common, file);
+        console.send(data.data, console.slot(slot), uint32_t(data.size));
     }
 
     // 020A05A4
@@ -326,6 +376,7 @@ private:
     // 020A0F48 and the end of 020A0870: the lines over the menu, with the play time and the planet
     void writeTexts(bool saved) {
         using Text = screens::ScreenHost::Text;
+        if (!saved) texts = true;
         const auto file = Console::need(console.common, 0x657);
         const uint32_t buffer = console.memory.allocate(uint32_t(file.size));
         console.put(file, buffer);
@@ -356,10 +407,8 @@ private:
     }
     void describeSave() {
         bottom.layers[0] = 0x2219, bottom.layers[2] = 0x2118;
-        for (const auto [file, slot] : {std::pair{0x672u, 18u}, {0x671u, 20u}}) {
-            const auto data = Console::need(console.common, file);
-            console.send(data.data, console.slot(slot), uint32_t(data.size));
-        }
+        sendCommon(0x672, 18), sendCommon(0x671, 20);
+        described = true;
         writeTexts(true);
     }
 

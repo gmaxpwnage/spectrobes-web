@@ -7,20 +7,54 @@
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px;
-         background: #14181c; color: #d9dfe4; font: 15px/1.45 system-ui, sans-serif; }
-  #screens { display: block; width: min(100%, 512px, calc((100vh - 130px) * 256 / 390)); aspect-ratio: 256 / 390;
-             image-rendering: pixelated; touch-action: none; cursor: pointer; }
-  #controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
-  button, select, label.file { font: inherit; color: inherit; background: #26303a; border: 1px solid #44525f; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
-  button:hover, label.file:hover { background: #324050; }
-  :focus-visible, .file:focus-within { outline: 2px solid #7fc4ff; outline-offset: 2px; }
+  body { margin: 0; min-height: 100vh; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px 32px; padding: 12px;
+         background: #101722; color: #f0f4f7; font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+  /* The console around the screens, the same as on the web player in site/ */
+  .console { position: relative; flex: none; width: min(100%, 860px, calc((100vh - 24px) * 100 / 173)); aspect-ratio: 100 / 173; overflow: hidden;
+             background: linear-gradient(110deg, #c5ccd4, #f0f2f5 37%, #aab3be); border: 1px solid #737e8c; border-radius: 18px;
+             box-shadow: inset 0 2px 2px #fff, inset 0 -4px 2px #697380, 0 14px 32px #0005; }
+  .inside { position: absolute; left: 6%; top: 2.9%; width: 88%; aspect-ratio: 256 / 474; }
+  /* One canvas for both screens; the part between them is cut out, so that the hinge shows. */
+  #screens { display: block; width: 100%; height: 100%; background: #020609; touch-action: none; cursor: pointer;
+             clip-path: polygon(0 0, 100% 0, 100% 40.506%, 0 40.506%, 0 59.494%, 100% 59.494%, 100% 100%, 0 100%); }
+  .rim { position: absolute; left: 0; width: 100%; height: 40.506%; pointer-events: none; border-radius: 2px;
+         box-shadow: 0 0 0 5px #20242a, 0 0 0 7px #606975, 0 0 0 9px #ffffff80; }
+  .rim.upper { top: 0; }
+  .rim.lower { bottom: 0; }
+  .hinge { position: absolute; left: 0; top: 40.506%; width: 100%; height: 18.988%; pointer-events: none; }
+  .hinge::before { content: ""; position: absolute; inset: 32% -9%; box-shadow: 0 2px 3px #0006;
+                   background: linear-gradient(#454d57, #adb6c2 8%, #f4f6fa 25%, #b7c0cc 53%, #747e8b 86%, #252b32); }
+  .hinge i { position: absolute; inset: 32% 10%; border-inline: 2px solid #515962; box-shadow: 1px 0 #fff, -1px 0 #fff; }
+  .hinge i::before { content: ""; position: absolute; left: 45%; top: 44%; width: 10%; height: 12%; border-radius: 999px;
+                     background: radial-gradient(circle, #505762 .6px, transparent .9px) 0 0 / 3px 3px, #161a20;
+                     box-shadow: inset 0 2px 2px #000, 0 -1px 1px #525961, 0 1px 1px #fff; }
+  .hinge::after { content: ""; position: absolute; right: 0; top: 45%; width: 5%; height: 8%; border-radius: 4px;
+                  background: #82ff92; box-shadow: 0 0 0 2px #536059, 0 0 6px #4cff79; }
+  .panel { flex: 0 1 300px; display: flex; flex-direction: column; gap: 18px; }
+  h1 { margin: 0; font-size: 34px; line-height: 1; letter-spacing: -.04em; }
+  #controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  #picture { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  #volume { vertical-align: middle; }
+  button, select, label.file { font: inherit; color: inherit; background: #27394a; border: 1px solid #435063; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button:hover, label.file:hover { background: #35495d; }
+  :focus-visible, .file:focus-within { outline: 2px solid #ffca7b; outline-offset: 2px; }
   .file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-  #status { margin: 0; min-height: 1.45em; text-align: center; max-width: 60ch; }
+  #status { margin: 0; min-height: 5.8em; color: #b4c2d1; }
+  @media (max-width: 640px) { .panel { flex-basis: 100%; } #status { min-height: 0; } }
 </style>
 </head>
 <body>
-<canvas id="screens" width="512" height="780" aria-label="Both screens. The lower one is the touch screen."></canvas>
+<section class="console" aria-label="Console">
+  <div class="inside">
+    <canvas id="screens" width="512" height="948" aria-label="Both screens. The lower one is the touch screen."></canvas>
+    <div class="rim upper"></div>
+    <div class="hinge" aria-hidden="true"><i></i></div>
+    <div class="rim lower"></div>
+  </div>
+</section>
+<section class="panel" aria-label="Controls">
+<h1>Spectrobes</h1>
+<p id="status" role="status">Open your Spectrobes cartridge file (USA). It stays on this device.</p>
 <div id="controls">
   <label class="file">Open cartridge<input id="rom" type="file" accept=".nds"></label>
   <label>Collection <select id="collection">
@@ -32,7 +66,14 @@
   <button id="power" type="button">Turn on</button>
   <button id="back" type="button">B (exit)</button>
 </div>
-<p id="status" role="status">Open your Spectrobes cartridge file (USA). It stays on this device.</p>
+<div id="picture">
+  <label><input id="samples" type="checkbox" checked> Smooth edges (4x MSAA)</label>
+  <label><input id="filtered" type="checkbox" checked> Filtered textures</label>
+  <label><input id="smooth" type="checkbox" checked> Smooth colors</label>
+  <label><input id="steady" type="checkbox" checked> Steady characters</label>
+  <label>Volume <input id="volume" type="range" min="0" max="100" value="70"></label>
+</div>
+</section>
 <script type="module" src="play.mjs?VERSION"></script>
 </body>
 </html>

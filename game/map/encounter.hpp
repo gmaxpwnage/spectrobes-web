@@ -152,7 +152,7 @@ struct EncounterSymbol {
         }
         if (special) return true;
         host.remember(index, position);
-        if (index < save.symbols.size()) save.symbols[index].position = position;
+        if (index < save.symbols.size()) save.symbols[index] = {position, int32_t(index)};  // 020A7280
         return true;
     }
 

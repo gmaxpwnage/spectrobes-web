@@ -59,6 +59,7 @@ struct Save {
     // 0x88A is the number of symbol slots preserved on return.
     std::array<SymbolState,16> symbols{};
     uint32_t status = 0;
+    uint32_t flies = 0;  // the Jet Pack is on, and the field begins with the flight out of it
     std::array<uint32_t, 20> progress{};
     std::array<uint8_t, 8> milestones{};  // save+0x58, tested by command 27; meaning unknown
     // Hit points in the seven 64-byte records from save+0x1124, and the

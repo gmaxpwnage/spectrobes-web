@@ -66,7 +66,7 @@ struct FieldHost : map_test::Host, MapHost, View {
     void drawObject(map::Scene::Actor) {}
     void companions() {}
     void moveWeather() {}
-    void bury(Bytes) {}
+    void bury(Bytes, spectrobes::map::Save&) {}
     void releaseObject(map::Scene::Actor) {}
     Vector3 up() { return {0, 4096, 0}; }
     int farZ() { return 256 * 4096; }

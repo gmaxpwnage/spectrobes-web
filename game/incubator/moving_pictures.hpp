@@ -112,11 +112,11 @@ inline unsigned palette(const MovingScreen& r, const MovingScreen::Shown& who, c
     return who.hp ? speciesPalette(r, who.species, host) : 15;
 }
 
-// 020AF4F0 with 020AF200 and 020AF2EC. The list on two layers of 32 lines, moved by its scroll less the 36 pixels above it:
+// 020AF4F0 with 020AF200 and 020AF2EC. The list on two layers of 32 lines, moved by its scroll less the 96 pixels above it:
 // the frames (layer 17, six lines that repeat) and the papers (layer 16, the 24 lines at 020BA0D0) in the palette of the one
 // they are for. Above the first line the papers are blank, and the frames stay as they are.
 struct MovingList {
-    static constexpr int above = 36;
+    static constexpr int above = 96;
     static constexpr uint32_t papers = 0x020BA0D0;
     int scroll = 0, drawn = 0;   // +0x30, +0x32
     bool again = false;          // +0x38

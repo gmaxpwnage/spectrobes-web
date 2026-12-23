@@ -61,7 +61,7 @@ def compare_name_pictures(rom, native, cases=CASES, seed=0x020AA858):
             put((13638, 13642, 13646)[i], 'H', stats[3 * i + 1]), put((13584, 13592, 13600)[i], 'H', stats[3 * i + 2])
         screen.write(OBJECT, state)
         items.clear()
-        screen.call(0x020AAE48 if renamed else 0x020AAAF4, OBJECT)
+        screen.call(0x020AAAF4 if renamed else 0x020AAE48, OBJECT)
         count = native.nameCard(renamed, traits, pack('4b', *changes), pack('<9H', *stats), out)
         assert [(UPPER, *s) for s in triples(count)] == items, (renamed, hex(traits), stats, triples(count), items)
 

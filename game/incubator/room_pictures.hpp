@@ -217,8 +217,8 @@ struct RoomPictures {
         return {{{257 + 2 * light, 241 + 2 * light, {none, none, none, none}}, {258 + 2 * light, 242 + 2 * light, {none, none, none, none}}}};
     }
     // 0209E7D4. Backgrounds of the lower screen from the language's pack, as (file, slot), and two more for its map
-    static constexpr std::array<std::array<int, 2>, 5> backgrounds(int light) {
-        return {{{0x594, 1}, {0x588, 12}, {0x58F, 0}, {0x582, 5}, {0x5BA + light, 15}}};
+    static constexpr std::array<std::array<int, 2>, 5> backgrounds(int chamber) {
+        return {{{0x594, 1}, {0x588, 12}, {0x58F, 0}, {0x582, 5}, {0x5BA + chamber, 15}}};
     }
     static constexpr std::array<std::array<int, 2>, 2> maps{{{0x5C0, 0x06003000}, {0x5BE, 0x06003800}}};
 

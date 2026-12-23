@@ -8,6 +8,8 @@
 #include "encounter.hpp"
 #include "archive.hpp"
 #include "boss_figure.hpp"
+#include "flight.hpp"
+#include <functional>
 #include "../object_list.hpp"
 
 namespace spectrobes::map {
@@ -33,6 +35,7 @@ struct Scene {
         BossFigure figure;
     };
     std::vector<Boss> bosses;
+    std::function<void()> flight;  // takes the place of the player, see flight.hpp
     BossFigure::Files bossFiles; // Supplied by the host before a room loads.
     std::optional<Vector3> dialogueAnchor;
     Message message;
@@ -109,7 +112,7 @@ struct Scene {
         if (!rules || save.transition > rules->spawns.size()) return false;
         auto mesh = Ground::load(file,rules->groundVariant,angles);
         if (!mesh) return false;
-        host.bury(directory);  // 0209BD8C
+        host.bury(directory, save);  // 0209BD8C
         if (!loadInteractions(directory,save,host.player())) return false;
         encounters = std::move(*rules);
         symbols.clear();
@@ -282,7 +285,8 @@ struct Scene {
         host.companions();  // the search and the partner, which are older than everyone else but the player
         objects.tick([&](auto& object) {
             if (object.kind == Actor::player) {
-                updatePlayer(save, host.player());
+                if (flight) flight();
+                else updatePlayer(save, host.player());
                 return true;
             }
             message.topScreen = overlay;

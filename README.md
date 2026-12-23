@@ -8,7 +8,7 @@ The browser runs ndsrecomp’s generated ARM9 and ARM7 code banks, interpreter, 
 
 The [reconstruction log](docs/decompilation.md) tracks recovered functions, ARM9 addresses, tests and outstanding work. Handwritten C++ in `game/` runs independently of the player. The web build currently uses portions of the excavation module alongside ndsrecomp. Run the native tests without a ROM or DS runtime using the commands in the log.
 
-The program in `app/` runs recovered scenes on their own in the browser, so far the logos, the title, walking and talking in the field, saving, and the picture book. It is not part of the deployed site. Build and open it with the commands under "Running the recovered code" in the log.
+The program in `app/` runs recovered scenes on their own in the browser, from the logos through the story to the credits, with sound. Only the wireless and Wi-Fi modes are missing. It is not part of the deployed site. Build and open it with the commands under "Running the recovered code" in the log.
 
 ## Source and deployment
 

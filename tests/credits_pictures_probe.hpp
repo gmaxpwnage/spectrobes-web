@@ -31,7 +31,7 @@ struct PictureHost {
     void black() { log(12); }
     void start(uint32_t task) { log(13, int(task)); }
     void manyColors() { log(14); }
-    void names(int mode) { log(15, mode); }
+    void showNames(int mode) { log(15, mode); }
 };
 
 inline void testCreditsPictures() {

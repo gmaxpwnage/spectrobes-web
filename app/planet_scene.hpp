@@ -6,6 +6,7 @@
 #include "../game/planet_selection.hpp"
 #include "../game/title/model_view.hpp"
 #include "model_world.hpp"
+#include "planet_dialogue.hpp"
 #include "screen.hpp"
 #include "storage.hpp"
 
@@ -15,8 +16,7 @@ namespace planet_selection = spectrobes::planet_selection;
 
 class PlanetScene : public Screen {
 public:
-    PlanetScene(Console& c, Storage& s) : console(c), save(s), world(c, 0x40000, 0x4000), list(64), text{screen, words, {}, {}, 0, 0, 4} {
-        c.begin(1);
+    PlanetScene(Console& c, Storage& s) : console(c), save(s), world((c.begin(1), c), 0x40000, 0x4000), list(64), text{screen, words, {}, {}, 0, 0, 4}, talk(c, s, world.angles) {
         main.control = 0xA11158, main.layers = {2, 0x8700, 0x8901, 0x8603};
         sub.control = 0x811C33, sub.layers = {0x8E01, 0x8C00, 0x100E, 0x4287};
         main.blend = 0x2E41, main.blendAlpha = 0x0800, sub.blend = 0x40;
@@ -54,6 +54,7 @@ public:
         if (captured) capture();
         console.clearSprites();
         runTask();
+        talk.tick(in, brightness[0], brightness[1]);
         const auto layers = [](std::initializer_list<unsigned> which, int32_t y) {
             planet::Layers out;
             for (unsigned i : which) out.mode[i] = 2, out.scroll[i] = {0, y};
@@ -63,17 +64,16 @@ public:
         planet::Screen::Input input{in.pressed, in.x, in.y, in.newKeys, in.touching};
         update(input, top, bottom);
         screen.models[1].position = screen.ship.position;  // the end of 020B5EF4
-        if (screen.story != 0xFFFF) {  // its conversation is not connected, so it has taken place at once
-            const auto at = 8 + screen.story / 32 * 4;
-            save.setWord(at, save.word(at) | 1u << screen.story % 32), save.setHalf(4, 0xFFFE);
-            screen.story = 0xFFFF, screen.field1F60 = 0;
-        }
 
         world.clear(), world.clearMatrices();
         world.camera.eye = screen.eye, world.camera.target = screen.look;
         world.aim();
+        if (!models[2]->layers.empty()) {  // the two clips of the late ship take turns
+            models[2]->track.playing = screen.glowA & 1;
+            models[2]->layers[0].track.playing = screen.glowB & 1;
+        }
         for (auto& m : models)
-            if (m && m->track.present) m->track.advance();
+            if (m && m->track.present) m->advance();
         models[3]->track.advance();  // the clock of two models: in the list twice, but only the last one shows it
         for (unsigned i = unsigned(models.size()); i--;) drawModel(order[i]);
         world.placeOrigin(), world.send(0x50, {3});
@@ -83,7 +83,7 @@ public:
             const auto& s = screen.sprites[slots[i]];
             r.x = s.x, r.y = s.y, r.flags = uint8_t(s.attributes), list[i] = r;
         }
-        console.runSprites(list, spriteHost);
+        console.runSprites(list, spriteHost, 0, 0, talk.nextSprite());
         for (unsigned i = 0; i < slots.size(); ++i) {
             text.records[slots[i]] = list[i];
             screen.sprites[slots[i]] = {list[i].x, list[i].y, uint8_t(list[i].flags)};
@@ -130,6 +130,7 @@ private:
     planet::PlanetText::Host words;
     planet::PlanetText text;
     std::optional<planet::Labels> labels;
+    PlanetDialogue talk;
     std::array<Actor, 17> models;
     std::vector<Dress> dresses;
     std::array<uint8_t, std::size(starts)> slots{};
@@ -190,6 +191,7 @@ private:
 
         dresses.push_back(world.textures(file(late ? 0x93 : 0x94)));
         ship(2, dresses.back());
+        if (late) world.playToo(*models[2], file(0x84)), screen.glowA |= 1, screen.glowB &= ~1u;  // the second one waits
         screen.beacon.position = screen.ship.position, screen.beacon.parent = planet::Screen::besideShip;  // 020B5948
         models[2]->animation.adjust = [this](unsigned joint, spectrobes::JointPose&, const auto&) { if (!joint) rollShip(); };
         if (late) return;
@@ -224,8 +226,7 @@ private:
         for (const auto& [id, slot] : pictures) loadLocalized(id, slot);
         const auto first = Console::unpack(Console::need(console.localized, 0x572));  // 020B3ADC
         console.memory.write(0x06200000, first.data(), std::min(0x1800u, unsigned(first.size())));
-        for (unsigned kind : {0u, 2u})
-            console.textPalette(kind, 0, 14), console.textPalette(kind, 2, 14), console.textPalette(kind, 1, 15);
+        textColors();
         console.text.spacing = {2, 0, 2, 0}, console.text.ink = 2;
         sub.control &= ~0x300u, main.control &= ~0x600u;
         spriteHost = console.spriteHost();
@@ -238,7 +239,24 @@ private:
             screen.sprites[s.slot] = {made->x, made->y, uint8_t(made->flags)};
         }
     }
+    // 020B23CC
+    void textColors() {
+        for (unsigned kind : {0u, 2u})
+            console.textPalette(kind, 0, 14), console.textPalette(kind, 2, 14), console.textPalette(kind, 1, 15);
+    }
+    // 020B243C: the pictures of the main part are back after a conversation
+    void restore() {
+        screen.field1F60 = 0;
+        main.layers = {2, 0x8700, 0x8901, 0x8603}, text.panelFlags |= 6;
+        constexpr uint16_t pictures[][2]{{0x573, 5}, {0x57C, 15}, {0x57D, 16}, {0x57B, 17}, {0x576, 0}, {0x577, 1}};
+        for (const auto& [id, slot] : pictures) loadLocalized(id, slot);
+        console.text.ink = 2;
+        console.textPalette(0, 0, 14), console.textPalette(2, 0, 14);
+        screen.slide = 32;
+    }
     void connect() {
+        talk.palettes = [this] { textColors(); };
+        talk.restored = [this] { restore(); };
         labels = planet::Labels::load(console.localized);
         if (!labels) throw std::runtime_error("The names of the planets on this cartridge are damaged.");
         labels->bind(text, words, console.text);
@@ -250,8 +268,8 @@ private:
         words.resource = [this](unsigned id, unsigned to) { loadLocalized(id, to); };
         text.bind(host);
         const auto send = [this](uint32_t to, uint32_t value) { write(to, value); };
-        host.sound = [](planet::Screen::Sound) {};  // not connected yet
-        host.stopSound = [](unsigned) {};
+        host.sound = [this](planet::Screen::Sound number) { console.sound(1, number); };
+        host.stopSound = [this](unsigned number) { console.sounds().stopEffect(0, int(number)); };
         host.finish = [this] { if (task == Task::choose) task = Task::darken; };
         host.planFlight = [this] { screen.planFlight(world.angles); };
         host.flag = [this](unsigned id) { return save.flag(id); };
@@ -332,8 +350,13 @@ private:
     // 020B2228, 020B20D8 and 020B212C, one after the other
     void runTask() {
         if (task == Task::brighten) {
-            for (auto& b : brightness) b -= (b > 0) - (b < 0);
-            if (!brightness[0]) task = Task::choose;
+            const bool lit = !brightness[0];  // as the frame before left it
+            for (auto& v : brightness) v -= (v > 0) - (v < 0);
+            if (!lit) return;
+            task = Task::choose;
+            if (save.flag(183) && !save.flag(184)) screen.requestStory(184);
+        } else if (task == Task::choose) {  // 020B20D8
+            if (screen.story != 0xFFFF) talk.begin(screen.story), screen.story = 0xFFFF;
         } else if (task == Task::darken) {
             over = std::abs(brightness[0]) >= 16;
             for (auto& b : brightness) b = std::clamp(b + (b < 0 ? -1 : 1), -16, 16);
@@ -401,10 +424,15 @@ private:
         }
     }
     void finish() {
-        main.control = (main.control & ~0x600u) | (text.panelFlags & 6) << 8;
+        main.control = (main.control & ~0xE00u) | (text.panelFlags & 6) << 8;
+        if (talk.onShow()) {
+            main.control |= 0x1F00, main.layers = {2, 0x8703, 0x0310, 0x0519};
+            if (const auto at = talk.scroll())
+                for (unsigned i : {2u, 3u}) main.offsets[2 * i] = (*at)[0], main.offsets[2 * i + 1] = (*at)[1];
+        }
         sub.control = (sub.control & ~0x700u) | (text.mapFlags & 7) << 8;
         // a layer that is off keeps its place
-        for (unsigned i : {1u, 2u}) if (main.control >> (8 + i) & 1) main.offsets[2 * i + 1] = uint16_t(screen.panelTop >> 12 & 511);
+        for (unsigned i : {1u, 2u}) if (!(talk.onShow() && talk.scroll() && i == 2) && main.control >> (8 + i) & 1) main.offsets[2 * i + 1] = uint16_t(screen.panelTop >> 12 & 511);
         for (unsigned i : {0u, 1u}) if (sub.control >> (8 + i) & 1) sub.offsets[2 * i + 1] = uint16_t(screen.panelBottom >> 12 & 511);
         const auto level = [](int32_t v) { return uint16_t(v < 0 ? 0x8000 | -v : v ? 0x4000 | v : 0); };
         // 020B2888: one frame of the 3D layer goes to the other screen's picture

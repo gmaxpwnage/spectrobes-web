@@ -32,7 +32,7 @@ struct BossFigure {
     };
 
     Action action = Action::none;
-    uint16_t model = 0, texture = 0, clipFile = 0;
+    uint16_t enemyNumber = 0, model = 0, texture = 0, clipFile = 0;
     int16_t clipNumber = 0;
     AnimationTrack clip;
     uint16_t diffuse = 0;                // Five bits for each channel.
@@ -59,10 +59,15 @@ struct BossFigure {
             if (model == huskOwner && field.bossEvent && boss.action == Action::collapse && save.mapId == 0xFFFE)
                 boss.clip.frame = collapseEnd;
         }
-        if (near(actor, field)) boss.opacity = opaque;
-        else boss.drawn = false;
-        if (actor.hidden) boss.drawn = false;
+        boss.look(actor, field);
         return boss;
+    }
+
+    // The end of 020AF86C, for a host that places the player after it read the room
+    void look(const InteractionActor& actor, const Field& field) {
+        drawn = near(actor, field);
+        opacity = drawn ? opaque : 0;
+        if (actor.hidden) drawn = false;
     }
 
     // 020AF41C. `offset` is where the rolling floor moves the figure. The clip
@@ -99,6 +104,7 @@ private:
     void load(uint16_t enemy, const Files& files) {
         const auto record = files.modelRecord ? files.modelRecord(enemy) : Bytes{};
         if (!record.data) return;
+        enemyNumber = enemy;
         model = record.half(0);
         texture = record.half(2);
         diffuse = files.diffuse ? files.diffuse(model) : 0;

@@ -1,7 +1,7 @@
 """Overlay 6, 02098FB0 and 020993A8: the logos after the console is turned on, from the first frame to the title."""
 import ctypes as c
 
-from scene_harness import Chip, Compared, Machine, settle_boxes
+from scene_harness import SAVE, Chip, Compared, Machine, settle_boxes
 
 
 class Logos(Machine):
@@ -15,6 +15,7 @@ class Logos(Machine):
     def start(self):
         self.clean()
         self.load_fonts()
+        self.write(SAVE + 0x1C60, b'\1')  # English: 02011930 runs before this scene
         self.call(0x02098FB0, 0, count=8000000)
         self.work = self.word(0x020E0B34)
         self.blank()

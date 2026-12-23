@@ -185,7 +185,8 @@ inline int placeAt(int x, int y, int page) {
 }
 
 // 020D40DC, one frame of the list.
-inline void frame(List& list, Sprite& sprite, const Pen& pen, std::array<Record, 7>& pool, const Host& host) {
+template <class Records>  // the seven places and whatever else can be on show
+inline void frame(List& list, Sprite& sprite, const Pen& pen, Records& pool, const Host& host) {
     if (list.flags & 0x600) return;
     if (list.flags & 0x100) return;
     if (list.page == 2) {

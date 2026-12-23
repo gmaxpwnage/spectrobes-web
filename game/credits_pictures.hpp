@@ -158,7 +158,7 @@ struct CreditsBackdrop {
         return uint16_t(level | level << 5 | level << 10);
     }
 
-    // Host: load(Load), free(page, slot), send(page, slot), blank(slot), copyColor(), names(mode), direct(file, slot), lastTiles(file, layer),
+    // Host: load(Load), free(page, slot), send(page, slot), blank(slot), copyColor(color), firstColor(), lastColor(), pageColor(color), showNames(mode), direct(file, slot), lastTiles(file, layer),
     //       freeLast(), black(), start(task), manyColors()
     template <class Host> void update(uint32_t view, Host& host) {
         switch (mode) {
@@ -247,7 +247,7 @@ private:
                 timer = 0;
             }
             break;
-        case change: mode = loadPages, host.names(2), step = hide; break;
+        case change: mode = loadPages, host.showNames(2), step = hide; break;
         case hide:
             ++timer;
             if (timer > 2) {

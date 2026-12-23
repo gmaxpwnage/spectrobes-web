@@ -2,7 +2,7 @@
 
 #include "roster.hpp"
 
-// The 90 updates of single species in a battle (overlay 4, 020B6C40 to 020C0C94), most of them of the bosses. The
+// The 98 updates of single species in a battle (overlay 4, 020B6C40 to 020C0C94), most of them of the bosses. The
 // command 0209D8A8 of a fighter's script installs one that runs before the movement, 0209D888 one that decides its turns.
 namespace spectrobes::battle {
 
@@ -25,11 +25,11 @@ struct SpeciesControl {
         auto& [spin, tilt, roll] = unit.rotation;
         switch (tag) {
         // Turns of the model
-        case 0x020B9908: case 0x020BB468: spin.velocity = 0x2000000; break;
+        case 0x020B73B0: case 0x020B9908: case 0x020BB468: spin.velocity = 0x2000000; break;
         case 0x020BCC40: spin.velocity = 0x3800000; break;
         case 0x020B7AE0: case 0x020B9304: spin.velocity = 0x4000000; break;
         case 0x020BC55C: case 0x020BC568: case 0x020BC574: spin.velocity = -0x4000000; break;
-        case 0x020B8AC4: spin.velocity += 0x2000000; break;
+        case 0x020B8AC4: case 0x020B8ED4: spin.velocity += 0x2000000; break;
         case 0x020BA454: case 0x020BA6DC: tilt.velocity = -0x2000000; break;
         case 0x020BD058: roll.velocity = 0x3000000; break;
         case 0x020BCF40: roll.velocity = 0x4000000; break;
@@ -39,7 +39,7 @@ struct SpeciesControl {
         // An effect that it carries
         case 0x020B78A8: case 0x020B79B4: case 0x020B84A4: case 0x020B85A8:
         case 0x020B90CC: case 0x020B91D8: case 0x020B9AE8: case 0x020B9BE0: carry(); break;
-        case 0x020B7FAC: case 0x020B80A4: case 0x020BA8B0: carry(), spin.velocity = 0x2000000; break;
+        case 0x020B7FAC: case 0x020B80A4: case 0x020BA7B8: case 0x020BA8B0: carry(), spin.velocity = 0x2000000; break;
 
         // Jumps and dives, by a formula
         case 0x020C0038: case 0x020BFDEC: unit.offset.y -= 0x555; break;
@@ -71,8 +71,19 @@ struct SpeciesControl {
             unit.center = circle({work.savedFacing, work.returnFacing}, work.ticks, work.previous << 12);
             work.ticks += 0x1000, spin.velocity = 0x3800000;
             break;
+        case 0x020BBE50: case 0x020BBF20: {  // In a circle that gets smaller or larger every fourth frame
+            const bool inwards = tag == 0x020BBE50;
+            if (work.phase++ >= 3) {
+                work.phase = 0;
+                if (!inwards) work.previous += 3;
+                else if (work.previous >= 3) work.previous -= 3;
+            }
+            unit.center = circle({work.savedFacing, work.returnFacing}, work.ticks, work.previous << 12);
+            work.ticks -= inwards ? 0x400 : 0x1000, spin.velocity = 0x3800000;
+            break;
+        }
         case 0x020BEEB8: case 0x020BEFF8: case 0x020BF138: seek(); break;
-        case 0x020BFFB4: seek(), unit.thrust = 0x1000; break;
+        case 0x020BFD68: case 0x020BFFB4: seek(), unit.thrust = 0x1000; break;
         case 0x020BF5EC: seek(), unit.thrust = 0xC00, unit.offset.y -= 0x444, ++work.ticks; break;
         case 0x020C0AC4: {  // Around the target to one side, turning quickly
             if (const Unit* target = goal()) {
@@ -153,7 +164,7 @@ struct SpeciesControl {
         }
 
         // Partners that stay in a circle until it is their turn
-        case 0x020BB6E8: look(), face(unit.candidate.bearing); break;
+        case 0x020B74EC: case 0x020BB6E8: look(), face(unit.candidate.bearing); break;
         case 0x020BB474: {
             if (turns.current != unit.slot || !turns.granted) break;
             const int distance = host.random() % 20 + 50, before = int16_t(work.ticks);
@@ -250,6 +261,7 @@ struct SpeciesControl {
             look(), face(unit.candidate.bearing), unit.thrust = 0x80;
             break;
         case 0x020BEAA4: after(8, 0x020E65B8); break;
+        case 0x020BEB3C: after(16, 0x020E68D8); break;
         case 0x020BEAE8: after(24, 0x020E6970); break;
         case 0x020C0B80: after(120, 0x020E288C); break;
         case 0x020C076C:

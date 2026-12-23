@@ -36,8 +36,8 @@ struct NamePictures {
         int marks() const { return traits >> 11; }
     };
 
-    // 020AAAF4, for one that has just been awakened. Marks and size, or its effect on others
-    static std::vector<Sprite> awakened(const Card& card) {
+    // 020AAAF4, for a new name of one in the storage. Marks and size, or its effect on others
+    static std::vector<Sprite> renamed(const Card& card) {
         constexpr std::array<uint32_t, 4> natures{0x020BBDDC, 0x020BBE18, 0x020BBDD0, 0x020BBED8};
         constexpr std::array<uint32_t, 10> sizes{0x020BC1CC, 0x020BBDE8, 0x020BC070, 0x020BBE00, 0x020BC340, 0x020BC1B4, 0x020BBEB4, 0x020BC028, 0x020BC184, 0x020BBFF8};
         constexpr std::array<uint32_t, 5> changes{0x020BC22C, 0x020BBE9C, 0x020BC1FC, 0x020BC1FC, 0x020BC208};
@@ -54,8 +54,8 @@ struct NamePictures {
         return all;
     }
 
-    // 020AAE48, for a new name. The three bars have 80 pixels in all: the value from the left, the rest from the right.
-    static std::vector<Sprite> renamed(const Card& card) {
+    // 020AAE48, for one that has just been awakened. The three bars have 80 pixels in all: the value from the left, the rest from the right.
+    static std::vector<Sprite> awakened(const Card& card) {
         constexpr std::array<uint32_t, 4> marks{0x020BBEFC, 0x020BBD88, 0x020BC334, 0x020BC178};
         constexpr std::array<uint32_t, 10> sizes{0x020BBF08, 0x020BC16C, 0x020BC358, 0x020BC364, 0x020BBF14, 0x020BBD7C, 0x020BBD94, 0x020BC154, 0x020BBF20, 0x020BC148};
         std::vector<Sprite> all;

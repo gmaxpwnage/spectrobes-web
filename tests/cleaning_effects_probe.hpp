@@ -15,7 +15,7 @@ inline void testCleaningEffects() {
     sparks[1] = {19, 5, 6};
     sparks[2] = {20, 5, 6};
     const auto shapes = E::sparkle(sparks);
-    assert(shapes.size() == 1 && sparks[1].age == 20 && sparks[2].age == 0 && shapes[0].corners[0].u == 512);
+    assert(shapes.size() == 2 && shapes[1].corners.empty() && sparks[1].age == 20 && sparks[2].age == 0 && shapes[0].corners[0].u == 512);
     uint16_t age = 1;
     assert(E::explosion(age).texture == E::blast && age == 9);
     assert(E::beam(40, {}, 0).scale.x == 65536 && E::breathing(16, 8).corners[0].v == -16);
@@ -36,7 +36,8 @@ int cleaningShapes(int kind, void* state, int a, int b, int c, int d, int* out) 
         std::array<E::Spark, 20> sparks;
         auto* v = static_cast<int*>(state);
         for (auto& s : sparks) s = {uint16_t(v[0]), v[1], v[2]}, v += 3;
-        shapes = E::sparkle(sparks);
+        for (auto& s : E::sparkle(sparks))
+            if (!s.corners.empty()) shapes.push_back(s);
         for (auto& s : sparks) v -= 3, v[0] = 0, (void)s;
         for (auto& s : sparks) v[0] = s.age, v += 3;
     }

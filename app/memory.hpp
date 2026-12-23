@@ -30,7 +30,7 @@ public:
 
     template <class T>
     void copyOut(uint32_t from, T* to, unsigned bytes) {
-        for (unsigned i = 0; i < bytes / sizeof(T); ++i) to[i] = T(half(from + 2 * i));
+        for (unsigned i = 0; i < bytes / sizeof(T); ++i) to[i] = sizeof(T) == 1 ? T(*at(from + i)) : T(half(from + 2 * i));
     }
 
     // 02042554 and 02042568 store words. The processor drops the low bits of an address.

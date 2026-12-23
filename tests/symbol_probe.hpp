@@ -58,7 +58,7 @@ extern "C" bool runRoom(const uint8_t* file, unsigned size, unsigned entry,
         Host& symbols() { return symbolsHost; }
         Services& player() { return *this; }
         bool flag(unsigned id) { return id%3 == 1; }
-        void bury(spectrobes::Bytes) {}
+        void bury(spectrobes::Bytes, spectrobes::map::Save&) {}
     } services;
     auto& host = services.symbols();
     host.table = {trig,16384};

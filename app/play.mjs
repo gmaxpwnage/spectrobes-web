@@ -10,9 +10,12 @@ const collections = {
 };
 const frameTime = 1000 / 59.8261;
 const canvas = $('screens');
-const gap = 6, scale = 2;
-const places = { logos: 1, book: 2, title: 3, field: 4, backup: 5, planets: 6 };
-const buttons = { x: 1, z: 2, shift: 4, enter: 8, arrowright: 16, arrowleft: 32, arrowup: 64, arrowdown: 128, w: 256, q: 512, s: 1024, a: 2048 };
+const gap = 90;  // as far apart as on the console, see the hinge in index.html
+let scale = 2;
+const places = { logos: 1, book: 2, title: 3, field: 4, backup: 5, planets: 6, excavation: 7, lab: 8, awakening: 9, team: 10, battle: 11, result: 12, briefing: 13, chambers: 14, chamber: 15, minerals: 16, moving: 17, evolution: 18, parts: 19, lights: 20,
+                 mobile: 21, status: 22, items: 23, gear: 24, squad: 25, stock: 26, rename: 27, viewer: 28, cubes: 29, card: 30, shop: 31, ultimate: 32, course: 33, puzzle: 34, slides: 35, credits: 36, movie: 37 };
+const buttons = { x: 1, z: 2, shift: 4, enter: 8, arrowright: 16, arrowleft: 32, arrowup: 64, arrowdown: 128, w: 256, q: 512, s: 1024, a: 2048,
+                  b: 4096 };  // no button: blows into the microphone
 const input = { events: [], x: 0, y: 0, touching: false, keys: 0, fresh: 0 };
 let game, running = false, due = 0;
 
@@ -32,6 +35,49 @@ function openBook(place = [0, 0, 0, 0]) {
   due = performance.now();
 }
 
+// The sound: the page asks for as many samples as each frame of the game has, and a worklet plays them.
+const player = `registerProcessor('player', class extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.ring = new Float32Array(32768), this.from = 0, this.to = 0, this.ready = false;
+    this.port.onmessage = ({ data }) => {
+      for (const v of data) this.ring[this.to++ & 32767] = v;
+      if (this.to - this.from > 16384) this.from = this.to - 8192;  // too late already
+    };
+  }
+  process(_, [[left, right]]) {
+    const waits = this.to - this.from;
+    if (!this.ready && waits < 4800) return true;  // 50 ms ahead, against gaps
+    this.ready = waits >= 2 * left.length;
+    if (this.ready) for (let i = 0; i < left.length; ++i) left[i] = this.ring[this.from++ & 32767], right[i] = this.ring[this.from++ & 32767];
+    return true;
+  }
+})`;
+let audio, speaker, gain;
+async function startSound() {
+  if (audio) return void audio.resume();
+  try {
+    audio = new AudioContext({ sampleRate: 48000 });
+    await audio.audioWorklet.addModule(URL.createObjectURL(new Blob([player], { type: 'text/javascript' })));
+    gain = new GainNode(audio, { gain: loudness() });
+    const node = new AudioWorkletNode(audio, 'player', { numberOfInputs: 0, outputChannelCount: [2] });
+    node.connect(gain).connect(audio.destination), speaker = node.port;
+  } catch { /* silent then */ }
+}
+const loudness = () => ($('volume').value / 100) ** 2;
+for (const type of ['pointerup', 'keydown']) addEventListener(type, startSound);  // Browsers wait for the player here.
+$('volume').addEventListener('input', () => {
+  if (gain) gain.gain.value = loudness();
+  try { localStorage.setItem('spectrobes volume', $('volume').value); } catch { /* only for this visit then */ }
+});
+try { $('volume').value = localStorage.getItem('spectrobes volume') ?? 70; } catch { /* the usual one then */ }
+document.addEventListener('visibilitychange', () => { if (audio) document.hidden ? audio.suspend() : audio.resume(); });
+function hear() {
+  if (!speaker || audio.state !== 'running') return;
+  const at = game._gameSound() / 4, count = 2 * game._gameSoundCount();
+  if (count) speaker.postMessage(game.HEAPF32.slice(at, at + count));
+}
+
 function frame() {
   // One change of the pen for each frame, so that a quick tap is not lost.
   const event = input.events.shift();
@@ -40,6 +86,7 @@ function frame() {
   const result = check(game._gameFrame(+(event?.type === 'down'), +(event?.type === 'up'), +input.touching, input.x, input.y,
                                        input.keys | input.fresh, input.fresh));
   input.fresh = 0;
+  hear();
   if (changes !== game._gameChipChanges()) changes = game._gameChipChanges(), keepSave();
   if (result === 0) sceneOver();
 }
@@ -91,15 +138,55 @@ function turnOn() {
 
 const begun = {
   title: 'The title: touch the lower screen, or use the arrow keys and X.',
-  field: 'The field: walk with the arrow keys, X to talk and look.',
+  field: 'The field: walk with the arrow keys, X to talk and look. With a partner, hold W or the pen on the partner to search, then touch what shows up.',
   backup: 'Saving. Keep the page open.',
-  planets: 'The planets: touch one, then its name to look closer. The conversations here are not connected yet.',
+  excavation: 'The excavation: tap to break the rock, then rub the soil away with the pen. Lift it when the gauge fills up. Hold W to look through the soil, B to blow.',
+  lab: 'The lab: touch an entry, then its name. The button above leads back.',
+  battle: 'A battle: walk with the arrow keys, let the partners attack with Q and W, and yourself with X, Z, S and A. When both gauges are full, Q and W together start an Ultimate.',
+  briefing: 'Before the first battle: press X or touch the lower screen to go on.',
+  result: 'The battle is won: hold X to count faster, and press it to go on.',
+  team: 'The team: drag Spectrobes between the list and the places above it. The tabs lead to the other page, the button in the corner back to the lab.',
+  awakening: 'The awakening machine: arrows or the pen choose a fossil, a stroke upward puts it in. Then touch Talk and hold B to call it.',
+  chambers: 'The incubator: turn the ring with the arrow keys or the pen, X goes into a chamber, Z back to the lab.',
+  chamber: 'Inside a chamber: touch a Spectrobe to look at it, or a button for minerals, moving, custom parts and lights.',
+  minerals: 'Minerals for the chamber: drag them onto the tray, then touch OK.',
+  moving: 'Drag Spectrobes between the chamber, the team and the storage.',
+  parts: 'Custom parts: turn the ring with the arrow keys or the pen, X takes one.',
+  lights: 'The light of the chamber: turn the ring with the arrow keys or the pen, X takes one.',
+  evolution: 'Rub the shell with the pen until it opens.',
+  mobile: 'The phone: touch an entry, then its name. The button above leads back.',
+  status: 'The team, one by one: the arrow keys turn the pages, Z leads back.',
+  items: 'What you carry: touch a tab and an item. Z leads back.',
+  gear: 'Your equipment: touch a place, then what goes into it.',
+  squad: 'The team for a wireless battle. The button in the corner leads back.',
+  stock: 'The stored Spectrobes: touch one to look at it, and touch the buttons to sort them.',
+  rename: 'A new name: touch the letters, then OK.',
+  viewer: 'Turn the model with the pen, and use the buttons to change its form, color and size.',
+  cubes: 'The cubes: drag one from the list to the panel to read it.',
+  card: 'The card reader: tap the four corners of the lower screen in the order of the card, then its three holes. Z leads back.',
+  shop: 'The shop: touch what you want or drag it to the counter. The button in the corner leads back.',
+  movie: 'A film. The demo ends with X or Enter.',
+  credits: 'The credits. They end with a save.',
+  slides: 'How fossils are cleaned: tap the lower screen when the arrow shows.',
+  puzzle: 'Roll the ball in the middle and turn the ring around it on the lower screen, until the machine above opens.',
+  course: 'The score of the course: press X or touch the lower screen to go on faster.',
+  ultimate: 'An Ultimate attack. The battle goes on after it.',
+  planets: 'The planets: touch one, then its name to look closer. X goes on in a conversation.',
 };
 // Where the player went from the field, in the numbers of map::Target
-const parts = {3: 'The excavation', 4: 'The lab', 6: 'The phone', 13: 'The movie', 14: 'The battle', 23: 'The battle'};
+const parts = {};
+// And from the lab's menu, in the numbers of app::LabScreen::Way
+const labParts = {4: 'The list of Spectrobes'};
+
+const placeNow = () => Object.keys(places).find(name => places[name] === game._gamePlace());
 
 function sceneOver() {
   const from = game._gamePlace();
+  // The book of the lab goes on in the story. The one of the button above opens again.
+  if (from === places.book) {
+    const left = game._gameNext();
+    if (left > 0) return running = true, due = performance.now(), say(begun[placeNow()] ?? '');
+  }
   if (from !== places.book) {
     const left = game._gameLeft();
     input.events.length = 0, input.touching = false;
@@ -108,13 +195,13 @@ function sceneOver() {
     if (connected < 0) return;
     if (connected === 0) {
       // Back into the room, as after a scene that changed nothing
-      if (from === places.field) running = check(game._gameSkip()) > 0;
+      if (from === places.field || from === places.lab) running = check(game._gameSkip()) > 0;
       else return openTitle(), running && say('That part is not connected yet. Back to the title.');
-      return running && say(`${parts[left] ?? 'That part'} is not connected yet, so you are back in the room.`);
+      return running && say(from === places.lab ? `${labParts[left] ?? 'That part'} is not connected yet, so the menu opens again.`
+                                           : `${parts[left] ?? 'That part'} is not connected yet, so you are back in the room.`);
     }
     running = true;
-    const place = Object.keys(places).find(name => places[name] === game._gamePlace());
-    return say(begun[place] ?? '');
+    return say(begun[placeNow()] ?? '');
   }
   const at = game._malloc(20);
   game._gameBook(at);
@@ -122,11 +209,29 @@ function sceneOver() {
   game._free(at);
   const opened = step === 2;
   openBook(opened ? [page, entry, names, list] : undefined);
-  say(opened ? `You opened ${page ? 'special form' : 'family'} ${entry + 1}. Its 3D viewer is not connected yet, so the book opens again.`
-             : 'You left the picture book. The next scene is not connected yet, so it opens again.');
+  say(opened ? `You opened ${page ? 'special form' : 'family'} ${entry + 1}. Its 3D viewer opens from the book in the lab.`
+             : 'You left the picture book, so it opens again.');
 }
 
-const draw = () => check(game._gameDraw(scale));
+// As many pixels as the canvas has on this display
+function fit() {
+  const wanted = Math.max(1, Math.min(6, Math.ceil(canvas.clientWidth * devicePixelRatio / 256 - 0.05)));
+  if (canvas.width !== 256 * wanted) scale = wanted, canvas.width = 256 * scale, canvas.height = (384 + gap) * scale;
+}
+const draw = () => (fit(), check(game._gameDraw(scale)));
+
+// The settings of the picture stay in the browser.
+const looks = ['samples', 'filtered', 'smooth', 'steady'];
+function setLook() {
+  const on = looks.map(name => $(name).checked);
+  try { localStorage.setItem('spectrobes picture', JSON.stringify(on)); } catch { /* only for this visit then */ }
+  game._gameSteady(+on[3]);
+  if (check(game._gameLook(on[0] ? 4 : 0, +on[1], +on[2])) > 0 && running) draw();
+}
+try {
+  JSON.parse(localStorage.getItem('spectrobes picture'))?.forEach((on, i) => { if (looks[i]) $(looks[i]).checked = on; });
+} catch { /* the usual ones then */ }
+for (const name of looks) $(name).addEventListener('change', () => game && setLook());
 
 function tick(now) {
   requestAnimationFrame(tick);
@@ -193,6 +298,7 @@ $('rom').addEventListener('change', async e => {
 
 try {
   game = await createGame({ locateFile: file => `./${file}?VERSION` });
+  setLook();
   // For tests, in a build with PICTURE_TEST.
   if (new URLSearchParams(location.search).has('check')) window.game = game;
   else requestAnimationFrame(tick);

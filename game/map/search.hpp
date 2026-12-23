@@ -25,6 +25,9 @@ struct BuriedItem {
         return {{int32_t(words[0]), int32_t(words[1]), int32_t(words[2])}, uint16_t(words[3]),
                 int16_t(words[3] >> 16), words[4]};
     }
+    ObjectState words() const {
+        return {uint32_t(position.x), uint32_t(position.y), uint32_t(position.z), uint32_t(kind) | uint32_t(uint16_t(item)) << 16, senses};
+    }
 };
 
 // Bytes 2 and 3 of a row in the item kind table.
@@ -94,7 +97,7 @@ struct SearchPulse {
     // float (`markHeight`) and plays sounds and messages.
     template<class Host>
     void tick(Save& save, Field& field, const std::vector<BuriedItem>& items,
-              const std::vector<ItemKind>& kinds, Vector3 player, unsigned fossils, bool blocked,
+              const std::vector<ItemKind>& kinds, Vector3 partner, unsigned fossils, bool blocked,
               bool evenFrame, std::optional<Point> tap, Host& host) {
         marks.resize(items.size());
         if (blocked || field.request != Exit::idle) {
@@ -103,7 +106,7 @@ struct SearchPulse {
             active = false;
         }
         if (active) {
-            center = player;
+            center = partner;
             if (scale < range) scale += growth;
             else {
                 full = true;

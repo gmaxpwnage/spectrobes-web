@@ -44,7 +44,9 @@ public:
         else if (state == State::reading && pressed && inside(input, 136, 16, 16, 16)) turnPage(host);
         updateText(host);
         slideButton();
+        seen = {hovering, gridActive, pageButton, lastPage, held};
         updateModels();
+        drawn = {loaded, size, alpha, turn, pose, poseTime, poseTurn, clock, loads};
         if (next != state) enter(next, host);
         scrollGrid(input.y);
     }
@@ -77,6 +79,14 @@ public:
     int textStrength() const { return strength; } // 0..16
 
     int buttonX() const { return closeX; }
+    bool buttonBlinks() const { return blinks; } // Since the player asked to leave.
+    // What the sprites of the last frame went by: the frame goes on after them.
+    struct Shown { bool over = false, browsing = true, page = false, last = false, held = false; };
+    const Shown& shown() const { return seen; }
+    bool titleReady() const { return titleShown; }
+    // The models as the last frame drew them.
+    struct Drawn { bool cube = false; int size = 0, alpha = 0; uint16_t turn = 0; int pose = 0, time = 0; uint16_t ringTurn = 0; int stand = 0, ringLoads = 0; };
+    const Drawn& models() const { return drawn; } // `ringLoads`: how often the ring was loaded, each time with new models.
     bool pageButtonVisible() const { return pageButton; }
     bool onLastPage() const { return lastPage; }
 
@@ -118,7 +128,10 @@ private:
     bool titleShown = false, pageButton = false, lastPage = false;
     int glow = 0, glowStep = 1, glowWait = 0;
 
-    int closeX = 256;
+    int closeX = 256, loads = 0;
+    bool blinks = false;
+    Shown seen;
+    Drawn drawn;
     bool buttonMoves = false, buttonComes = false;
 
     Model model = Model::idle;
@@ -150,6 +163,7 @@ private:
             if (leaveAsked) {
                 leaveAsked = false;
                 buttonMoves = false; // It blinks instead.
+                blinks = true;
                 model = Model::closing;
                 setRing(Play::backwards, opened);
             }
@@ -395,6 +409,7 @@ private:
     // 020BEDAC
     void setRing(Play how, int which) {
         ringLoaded = true;
+        ++loads;
         pose = nextPose = which;
         play = nextPlay = how;
         poseTime = 0;

@@ -6,6 +6,7 @@ from scene_harness import KEYS, MODELS, SAVE, Chip, settle_boxes, Compared, Mach
 
 
 TOUCH = 0x02075100
+SAMPLES = 0x020E0BA0  # 128 samples of the microphone
 
 
 class Title(Machine):
@@ -18,6 +19,7 @@ class Title(Machine):
                                           0x02027630, 0x02027584), nothing))  # the sound at the end
         self.chip = Chip(self)
         self.stubs[0x0209CD04] = lambda work: self.put(work + 0x1D94, b'\4')  # the microphone
+        self.stubs.update(dict.fromkeys((0x02048974, 0x02048A28, 0x020492E8), nothing))
         for address in MODELS:
             del self.stubs[address]
         self.install()
@@ -70,6 +72,14 @@ def key(value):
     return [(0, None, None, value)]
 
 
+def slide(x, step, count):
+    return [(1, x + step * i, 95, 0) for i in range(count)]
+
+
+# To the page of options and on to that of the microphone
+MICROPHONE = [key(A), key(RIGHT), key(A), key(A)]
+
+
 def gift(state):
     state[0x1636:0x1639] = b'\x03\0\0'
     state[8 + 0xA9 // 8] |= 1 << 0xA9 % 8
@@ -86,6 +96,8 @@ VISITS = {
     'nothing': ([], 0, 0),
     'swipes, then a new game': ([tap(128, 96), swipe(60, 14), swipe(200, -14), swipe(60, 20), swipe(60, 20), tap(128, 96)], 0, 0),
     'the page of options and back': ([key(A), key(RIGHT), key(A), key(RIGHT), key(LEFT), key(B), key(RIGHT), key(A), key(A)], 0, 0),
+    'the microphone, louder': (MICROPHONE + [key(RIGHT), tap(128, 168), key(RIGHT), key(RIGHT), key(LEFT), tap(128, 168), tap(128, 168), key(A), key(B)], 0, 0),
+    'the microphone, as it was': (MICROPHONE + [slide(68, 7, 18), tap(128, 168), slide(188, -9, 14), tap(230, 10), key(B)], 0, 0),
     'a new game after a question': ([key(START), key(A), key(A), key(A), key(LEFT), key(A)], None, 0),
     'a new game over a saved one': ([key(A), key(LEFT), key(A), key(A), key(A), key(LEFT), key(A)], 34567, 0x2102),
     'no after all, then on with it': ([tap(9, 9), key(LEFT), key(A), tap(90, 50), tap(170, 50), tap(170, 50), key(LEFT), key(A), key(LEFT), key(A)],
@@ -97,11 +109,11 @@ VISITS = {
 }
 
 
-def compare_title_scene(rom, native, frames=1500, names=tuple(VISITS)):
+def compare_title_scene(rom, native, frames=1500, names=tuple(VISITS), part=slice(None)):
     scene, app = Title(rom), Compared(rom, native)
     native.gameChip.restype = native.gameState.restype = c.c_void_p
     ways = set()
-    for name in names:
+    for name in names[part]:
         steps, seconds, room, *changes = VISITS[name]
         change, damage = (*changes, None, None)[:2]
         state = bytearray(0x1C6C)
@@ -121,6 +133,7 @@ def compare_title_scene(rom, native, frames=1500, names=tuple(VISITS)):
         app.check(scene, name, -1, textures=True)
         native.gameCommands(app.sent, 0), scene.commands.done.clear()
         steps, doing, rest, x, y, before = list(steps), [], 0, 0, 0, 0
+        loudness = 0
         for frame in range(frames):
             rest += 1
             if not doing and steps and scene.listens(rest):
@@ -129,9 +142,13 @@ def compare_title_scene(rom, native, frames=1500, names=tuple(VISITS)):
             if doing:
                 down, a, b, new = doing.pop(0)
                 x, y, rest = a if down else x, b if down else y, 0
+            blow = 'microphone' in name and frame // 50 % 3 > 0
+            if scene.get(scene.work + 0x1D94, 1) == b'\2':
+                loudness = min(max(loudness + (96 if blow else -160), 0), 5119)
+                scene.write(SAMPLES, pack('<h', loudness and 1024 + loudness) * 128)
             scene.frame(down, x, y, new, new)
             settle_boxes(scene, scene.work)
-            running = app.done(native.gameFrame(down & ~before, before & ~down, down, x, y, new, new))
+            running = app.done(native.gameFrame(down & ~before, before & ~down, down, x, y, new | blow << 12, new))
             before = down
             assert bytes((c.c_uint8 * 0x10000).from_address(native.gameChip())) == scene.chip.data, (name, frame, 'chip')
             assert running == (not scene.left), (name, frame, running, scene.left)

@@ -13,6 +13,8 @@ struct Slider {
         int leftFrame = 0, rightFrame = 1;
     };
     std::array<Pulse, 16> pulses{};
+    // Which sprites of each pair got a new animation in this tick: 1 when the picture on the screen has had its time, 2 at once
+    std::array<std::array<uint8_t, 2>, 16> restarted{};
     bool animating = false, dragging = false;
     uint16_t limit = 0;
     int x = 68, y = 83;
@@ -30,6 +32,7 @@ struct Slider {
         limit = 5;
         auto& pulse = pulses[index];
         pulse = {1, int8_t(direction), 8, direction > 0 ? 2 : 0, direction > 0 ? 1 : 3};
+        restart(index);
         service(Action::sound, 1, direction > 0 ? 5 : 6);
     }
 
@@ -43,6 +46,7 @@ struct Slider {
             active = true;
             --pulse.remaining;
             if (!pulse.remaining) {
+                restart(i);
                 pulse.leftFrame = 0;
                 pulse.rightFrame = 1;
                 continue;
@@ -51,6 +55,7 @@ struct Slider {
             if (pulse.remaining != 4 || neighbor <= 0 || neighbor >= 16 || pulse.depth >= limit)
                 continue;
             auto& next = pulses[neighbor];
+            restart(neighbor);
             next.depth = uint16_t(std::min(5, pulse.depth + 1));
             next.direction = pulse.direction;
             next.remaining = 8;
@@ -66,6 +71,7 @@ struct Slider {
     void highlight() {
         auto& pair = pulses[gain*5];
         pair.leftFrame = pair.rightFrame = -1;
+        restart(int(gain)*5, 2);
     }
 
     // 0209BB90 uses the knob position at frame entry for snapping.
@@ -111,10 +117,14 @@ struct Slider {
     }
 
 private:
+    void restart(int index, uint8_t how = 1) {
+        for (auto& side : restarted[index]) side |= how;
+    }
     void clearHighlight() {
         auto& pair = pulses[gain*5];
         pair.leftFrame = 0;
         pair.rightFrame = 1;
+        restart(int(gain)*5, 2);
     }
 };
 
@@ -135,6 +145,7 @@ struct Options {
                 savedGain = slider.gain;
                 slider.x = Slider::minimum + int(savedGain)*Slider::spacing;
                 slider.y = 83;
+                slider.leftY = slider.rightY = 95;
                 slider.highlight();
                 closing = false;
                 ticks = flashes = 0;

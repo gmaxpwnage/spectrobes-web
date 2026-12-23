@@ -83,9 +83,9 @@ def compare_mobile_status(arm, call, native):
             events.clear()
             finished = False
             call(CONTROL, WORK)
-            if not finished:
-                call(TAP, WORK), call(SHOW_TEXT, TEXT), call(SHOW_BUTTONS, BUTTONS), call(SHOW_MODEL, MODEL), call(SWITCH, WORK)
-                call(ANIMATE, SPRITES)
+            # The last frame does all of its work, too (020B83D8).
+            call(TAP, WORK), call(SHOW_TEXT, TEXT), call(SHOW_BUTTONS, BUTTONS), call(SHOW_MODEL, MODEL), call(SWITCH, WORK)
+            call(ANIMATE, SPRITES)
             data = (c.c_int*6)(x, y, down, back, held & ~before != 0, held != 0)
             got, state = (c.c_int*32)(), (c.c_int*5)()
             size = native.mobileStatusUpdate(mine, data, got, state)

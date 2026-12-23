@@ -112,7 +112,8 @@ private:
                 for (auto& s : sprites) s.flags |= 2;
                 break;
             case Event::changeScene: over = true; break;
-            default: break;  // the sound is not connected yet
+            case Event::sound: console.sound(1, unsigned(value)); break;
+            default: break;
         }
         return 0;
     }

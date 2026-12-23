@@ -131,6 +131,11 @@ struct BattleResult {
         run(input, host);
         show(host);
     }
+    // The step alone, for a screen whose sprites and windows count up what they show (result_sprites.hpp).
+    template<class Host>
+    void advance(const Input& input, Host& host) { run(input, host); }
+    std::array<bool, traits> announced{};  // the points of this trait begin to run
+    bool moneyAtOnce = false;
 
     // 020A2D78. Leaving writes the values on the screen, also to empty places.
     void save(std::array<SpectrobeRecord, 2>& records, Party& party, uint16_t leaderHp, uint32_t& money,
@@ -163,8 +168,7 @@ struct BattleResult {
 
 private:
     int16_t ticks = 0, held = 0;
-    bool skipping = false, moneyAtOnce = false;
-    std::array<bool, traits> announced{};
+    bool skipping = false;
 
     template<class Host>
     void run(const Input& input, Host& host) {

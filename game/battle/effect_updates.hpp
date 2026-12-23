@@ -3,7 +3,7 @@
 #include "effects.hpp"
 #include "unit.hpp"
 
-// The updates of single effects in a battle (overlay 4, 020A8320 to 020B6680): 135 functions that a script of an actor
+// The updates of single effects in a battle (overlay 4, 020A8320 to 020B6680): 151 functions that a script of an actor
 // installs and that run in each frame before the movement. They are built from a few steps.
 namespace spectrobes::battle {
 
@@ -37,15 +37,17 @@ struct EffectUpdate {
         case 0x020B230C: ahead(16); if (actor.vertical < 0) actor.rotation[1].angle = 0x8000000; break;
         case 0x020AF12C: ahead(16), untilIdle(); break;
         case 0x020B5A04: face(), glide(14); break;
-        case 0x020AD0D8: case 0x020AD148: case 0x020AE354: face(), actor.altitude = 0x9400, glide(17); break;
+        case 0x020AD0D8: case 0x020AD148: case 0x020AE354: case 0x020AE3C4: face(), actor.altitude = 0x9400, glide(17); break;
         case 0x020AEE80: case 0x020AEEF8: face(), actor.altitude = 0x9180, glide(17); break;
-        case 0x020AE4FC: case 0x020AE7CC: case 0x020AE8DC: case 0x020B29C4: face(), ahead(16); break;
-        case 0x020B5C00: case 0x020B5D44: case 0x020B5DB0: case 0x020B5E1C: case 0x020B2A48: face(), ahead(8); break;
-        case 0x020AC768: face(), ahead(4); break;
+        case 0x020AE4FC: case 0x020AE604: case 0x020AE7CC: case 0x020AE8DC: case 0x020B29C4: face(), ahead(16); break;
+        case 0x020B220C: case 0x020B5C00: case 0x020B5C6C: case 0x020B5CD8: case 0x020B5D44: case 0x020B5DB0: case 0x020B5E1C: case 0x020B2A48: face(), ahead(8); break;
+        case 0x020AB94C: case 0x020AC768: face(), ahead(4); break;
 
         // Along a curve
         case 0x020B3DB4: case 0x020B3E4C: actor.direction -= 0x1800000, spiral(actor.direction); break;
-        case 0x020ACB80: case 0x020ACC94: case 0x020ADFE4:
+        case 0x020AC080: actor.direction -= 0xE00000, spiral(actor.direction), actor.offset.y = 0x800; break;
+        case 0x020B1C20: actor.direction += 0xB00000, spiral(actor.direction - 0x4000000), actor.offset.y = 0x800; break;
+        case 0x020ACB80: case 0x020ACC94: case 0x020ADED0: case 0x020ADFE4:
             actor.direction -= 0x1000000, spiral(actor.direction - 0x4000000), actor.altitude = 0x800;
             break;
 
@@ -63,12 +65,12 @@ struct EffectUpdate {
         case 0x020AFECC: ahead(count > 16 ? 4 : 2); if (count > 10 && targetAlive) seek(2); turnToPath(), ++count; break;
 
         // At the owner
-        case 0x020AC8F0: case 0x020AC9D4: case 0x020AD8FC: case 0x020AD9BC: case 0x020B1298: case 0x020B20E0: case 0x020B3274:
+        case 0x020AC8F0: case 0x020AC9D4: case 0x020ACA94: case 0x020AD8FC: case 0x020AD9BC: case 0x020B1298: case 0x020B20E0: case 0x020B3274:
         case 0x020B3340: case 0x020B33F0: case 0x020B34A0: case 0x020B3A80: case 0x020B3CA8: case 0x020B3F54: case 0x020B4044:
             withOwner();
             break;
         case 0x020B0D28: withOwner(), actor.offset.y = 0x5000; break;
-        case 0x020ADCB4: for (unsigned i = 0; i < 3; ++i) actor.rotation[i].angle = owner->rotation[i].angle; break;
+        case 0x020ADCB4: case 0x020ADDC4: for (unsigned i = 0; i < 3; ++i) actor.rotation[i].angle = owner->rotation[i].angle; break;
         case 0x020AC8B4: case 0x020ADC04: withOwner(); if (!parentPresent) actor.retire = true; break;
         case 0x020B19D8: withOwner(), actor.radius = 0x10000, during(16); break;
         case 0x020B1A04: withOwner(), actor.radius = 0, during(16); break;
@@ -86,6 +88,7 @@ struct EffectUpdate {
 
         // As long as the owner's action lasts
         case 0x020AF248: untilIdle(); break;
+        case 0x020AF2C0: if (actor.lifetime < 10) actor.request(0x102); untilIdle(); break;
         case 0x020B07A4: during(19), actor.offset.y = 0x10000; break;
         case 0x020B07C8: during(19); if (actor.lifetime < 10) actor.request(0x102); actor.offset.y = 0x10000; break;
         case 0x020B4298: ailing(3, 0); break;
@@ -99,7 +102,7 @@ struct EffectUpdate {
             break;
 
         // Upright, but turned with the camera
-        case 0x020AE4DC: case 0x020AF8CC: case 0x020B0E38: upright(), actor.altitude = 0x1000; break;
+        case 0x020AE4DC: case 0x020AE5E4: case 0x020AF8CC: case 0x020B0E38: case 0x020B1E04: upright(), actor.altitude = 0x1000; break;
         case 0x020B1B64: case 0x020B2B8C: upright(), actor.offset.y = 0x1000; break;
         case 0x020B5548: upright(), actor.modelFlags = 0, actor.altitude = 0x10000; break;
         case 0x020B25C4: case 0x020B2990: upright(), actor.radius += 0x2000, actor.altitude = 0x1000; break;
@@ -108,7 +111,7 @@ struct EffectUpdate {
         case 0x020AC72C: face(), actor.offset.z = -0x4000, actor.offset.y = 0x8000; break;
 
         // Size and place
-        case 0x020AC288: actor.altitude = 0x800; break;
+        case 0x020AC1EC: case 0x020AC288: actor.altitude = 0x800; break;
         case 0x020AD1B8: actor.altitude = 0x1000; break;
         case 0x020AF544: actor.offset.y = 0x10000; break;
         case 0x020B202C: actor.offset.y = 0x1000; break;
@@ -148,6 +151,7 @@ struct EffectUpdate {
 
         // Sounds
         case 0x020ABA94: if (++count == 3) host.playSound(1, 85); actor.altitude = 0; break;
+        case 0x020ABD40: if (++count == 3) host.playSound(1, 85); break;
         case 0x020ABCF8: if (++count == 3) host.playSound(1, 92); break;
         case 0x020AC5E0: if (++count % 6 == 0) host.playSound(1, 86); break;
         default: return false;

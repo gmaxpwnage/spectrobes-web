@@ -27,8 +27,8 @@ inline void testIncubatorDetails() {
     assert(log.frames.empty());
     list.again = true, list.scroll = -5;
     list.update(r, cards, log);
-    assert(list.scroll == 0 && list.offset == -36 && log.blanks.size() == 4 && log.blanks[0] == 28 && log.frames.size() == 21);
-    assert(log.papers.size() == 21 * 30 && uint16_t(log.papers[0]) == 0xF234);
+    assert(list.scroll == 0 && list.offset == -96 && log.blanks.size() == 12 && log.blanks[0] == 20 && log.frames.size() == 13);
+    assert(log.papers.size() == 13 * 30 && uint16_t(log.papers[0]) == 0xF234);
 }
 } // namespace incubator_details_test
 

@@ -63,7 +63,11 @@ private:
         h.textPalette = [&c](unsigned kind, unsigned slot, unsigned palette) { c.textPalette(kind, slot, palette); };
         h.slot = [&c](unsigned slot) { return c.slot(slot); };
         h.check = [this] { return save.poll(save_file::Job::checkMagic); };
-        h.write = [this] { return save.poll(save_file::Job::create); };
+        h.write = [this] {
+            const int answer = save.poll(save_file::Job::create);
+            if (answer == 1) console.sound(1, 8);
+            return answer;
+        };
         h.warn = [this](title::Action action, int) { warn(action); };
         return h;
     }

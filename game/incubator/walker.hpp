@@ -58,6 +58,8 @@ struct Walker {
 
     // 0209C01C. Standing and eating go on until their animation has ended.
     void animationEnded() { ended = true; }
+    void animationRuns() { ended = false; }  // 0209A43C, in every other frame
+    uint8_t urgency() const { return priority; }
 
     Motion motion() const {
         return busy > 0 ? Motion::eat : walking ? Motion::walk : turning ? Motion::turn : Motion::stand;

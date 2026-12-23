@@ -252,7 +252,7 @@ struct Screen {
     int32_t soundStarted = 0; // +0x1F70
     uint8_t orbitGlow = 0;    // +0x1FC0, the orbits' green and blue, 0 to 31
     uint8_t orbitFading = 0;  // +0x1FC1, set while the glow falls
-    uint32_t glowA = 0, glowB = 0;      // +0x1B60 and +0x1B7C, bit 0 shows one of two models
+    uint32_t glowA = 0, glowB = 0;      // +0x1B60 and +0x1B7C, bit 0 runs one of the late ship's two clips
     uint16_t flightFrame = 0; // +0x1FB8
     uint16_t progress = 0;    // +0x1FBA, the point of the path that the flight has reached
     int32_t panelTop = 0, panelBottom = 0; // +0x1F7C and +0x1F80, how far the panel's layers are scrolled
@@ -1327,7 +1327,7 @@ struct Screen {
     // 2 sits at the ship, moved by a random offset of up to `range` in each
     // axis while +0x1F48 is positive. Model 14 follows it. Without flag 228
     // five materials fade and two counters run down; with it, the two
-    // glow models swap while +0x1F4C counts down.
+    // clips of the late ship take turns while +0x1F4C counts down.
     void landingShake(uint16_t range, const Host& host) {
         for (auto& value : field1F30)
             if (value < 1024) value = int32_t(double(value) + 32.768);

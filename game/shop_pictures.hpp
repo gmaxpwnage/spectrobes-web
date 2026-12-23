@@ -237,16 +237,16 @@ inline void label(uint32_t buffer, uint32_t text, uint32_t to, unsigned columns,
     host.show(buffer, to, bytes);
 }
 
-// 02097884: seven digits of 8 by 16. The digits are in the layer from tile 80 on.
-inline void money(const Window& w, int32_t value, const ShopHost& host) {
+// 02097884: seven digits of 8 by 16. The digits are in the layer from tile 80 on, those of the player's money (02097B8C) in the next one from 144.
+inline void money(const Window& w, int32_t value, const ShopHost& host, uint32_t layer = itemLayer, unsigned from = 80) {
     const auto digit = [&](unsigned d, unsigned at) {
         const unsigned tile = uint16_t(w.row + at);
-        host.move(host.tiles(itemLayer, 80 + d), host.tiles(itemLayer, tile), 32);
-        host.move(host.tiles(itemLayer, 112 + d), host.tiles(itemLayer, tile + 32), 32);
+        host.move(host.tiles(layer, from + d), host.tiles(layer, tile), 32);
+        host.move(host.tiles(layer, from + 32 + d), host.tiles(layer, tile + 32), 32);
     };
     value = std::min(value, 9999999);
-    host.blank(host.tiles(itemLayer, w.row), 224);
-    host.blank(host.tiles(itemLayer, w.row + 32), 224);
+    host.blank(host.tiles(layer, w.row), 224);
+    host.blank(host.tiles(layer, w.row + 32), 224);
     digit(0, 6);
     const auto digits = screens::digits<7>(uint32_t(value));
     if (value)

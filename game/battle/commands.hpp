@@ -142,7 +142,7 @@ class CommandMenu {
     }
 
     // 020A7E10 leaves the last partner selection intact.
-    void returnToLeader() { pad.mode = pad.page = pad.subpage = 0; }
+    void returnToLeader() { pad.mode = pad.page = pad.subpage = 0, pad.menu = menu(0, 0); }  // 020A7E0C
 
     void spend(const Command& row) {
         pad.charge -= row.charge;
@@ -249,7 +249,7 @@ public:
         page = menu(index ? pad.selectedPartner : 0, mode);
         if (page) advance(index);
     }
-    void advance(unsigned count) { page += 96 * count; }
+    void advance(unsigned count) { pad.menu = page += 96 * count; }
 
     int check(unsigned index) const {
         const auto row = Command::read(image, page + 16*index);

@@ -177,7 +177,7 @@ struct ScratchState {
     ToolResult dig(const ToolTouch& touch, DigSite& site, Sounds& sounds) {
         const auto result = tools.update(activeTool, touch, site, sounds);
         if (result.used) lastTool = activeTool;
-        if (!gambled()) cleaning.percent = uint16_t(site.ground.percentComplete());
+        if (lastTool != 3 && lastTool != 5) cleaning.percent = uint16_t(site.ground.percentComplete());
         return result;
     }
 

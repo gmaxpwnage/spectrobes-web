@@ -170,6 +170,12 @@ def run_field(arm, call, native, rom, case, keys):
         for i, unit in enumerate(units):
             arm.mem_write(unit+300, pack("<I", models[i]))
             bind(unit+684, i, models[i]+16)
+        if resume:
+            arm.mem_write(SAVE+0x10CC, pack("<HH", 0, 1))  # the two sides, as the scene sets them
+            # The Ultimate's blast. It looks for the pool where the battle has it, not where this test does.
+            arm.mem_write(CTX+0x1219C, bytes(arm.mem_read(pool, 0x40)))
+            call(0x020975F4, CTX)
+            arm.mem_write(pool, bytes(arm.mem_read(CTX+0x1219C, 0x40)))
 
     deploy(False)
     resumed = False

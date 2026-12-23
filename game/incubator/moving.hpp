@@ -132,6 +132,23 @@ public:
         for (auto& record : storage) record.flags &= ~1;
     }
 
+    // For a caller with the pictures of moving_pictures.hpp, which move the list and the pen themselves.
+    bool pick(int x, int y, int& scroll) {
+        scrolled = scroll;
+        const bool any = pick(Input{false, false, x, y});
+        scroll = scrolled;
+        return any;
+    }
+    bool aim(int x, int y, int scroll) {
+        scrolled = scroll;
+        return aim(Input{false, false, x, y});
+    }
+    Refusal release(const SpectrobeStorage& storage, bool childJoined) {
+        const auto why = check(storage, childJoined);
+        if (why == Refusal::none) exchange(storage);
+        return why;
+    }
+
 private:
     static constexpr int listSize = 261, lastEntry = 256, columns = 5, tile = 48, listTop = 96;
     static constexpr int barTop = 104, barSteps = 62, rowsPerStep = 39, maximumScroll = barSteps * rowsPerStep;

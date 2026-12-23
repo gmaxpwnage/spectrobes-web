@@ -35,7 +35,23 @@ public:
     uint32_t word(uint32_t at) const { return half(at) | uint32_t(half(at + 2)) << 16; }
     void setHalf(uint32_t at, uint32_t v) { state[at] = uint8_t(v), state[at + 1] = uint8_t(v >> 8); }
     void setWord(uint32_t at, uint32_t v) { setHalf(at, v), setHalf(at + 2, v >> 16); }
+    void setFlag(unsigned number) { state[8 + number / 8] |= uint8_t(1u << number % 8); }  // 020172F8
     bool flag(unsigned number) const { return word(8 + number / 32 * 4) >> number % 32 & 1; }  // 02017344
+
+    // The Spectrobes in the storage, with the parts, species and colors that the player has seen
+    Collection collection() {
+        Collection c;
+        session.boxes.resize(sizeof c.stored);
+        std::memcpy(c.stored.data(), session.boxes.data(), sizeof c.stored);
+        std::copy_n(&state[0x1478], c.partCounts.size(), c.partCounts.begin());
+        seen(c, [this](uint32_t at, uint32_t& bits) { bits = word(at); });
+        return c;
+    }
+    void keep(Collection& c) {
+        std::memcpy(session.boxes.data(), c.stored.data(), sizeof c.stored);
+        std::copy(c.partCounts.begin(), c.partCounts.end(), &state[0x1478]);
+        seen(c, [this](uint32_t at, uint32_t& bits) { setWord(at, bits); });
+    }
 
     // One step of a job: 0 while it goes on, 1 once it is done, else what is wrong
     int poll(save_file::Job job) { return int(session.poll(job, chip, state.data(), &seconds)); }
@@ -44,6 +60,7 @@ public:
     void turnOn(Console& c) {
         state.fill(0);
         image([&](auto& all) { NewGame::powerOn(all, name(c, 0x0206E938)); });
+        state[0x1C60] = 1;  // 02011930: the language of the console, English in place of Japanese
         session = {};
     }
     // 020A3E5C, with overlay 6 loaded
@@ -78,6 +95,11 @@ public:
 private:
     std::vector<uint8_t> boxes;
 
+    template <class Use>
+    static void seen(Collection& c, Use&& use) {
+        const auto list = [&](uint32_t at, auto& all) { for (auto& bits : all) use(at, bits), at += 4; };
+        list(0x157C, c.known), list(0x1588, c.alsoKnown), list(0x1604, c.knownColors), list(0x1620, c.knownParts);
+    }
     template <class Change>
     void image(Change&& change) {
         NewGame::Image all;

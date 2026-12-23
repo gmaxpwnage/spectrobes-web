@@ -71,6 +71,15 @@ public:
     // Once per frame.
     template <class Play>
     void update(const Input& input, map::Save& save, Play&& play) {
+        const bool leaves = current != Step::choose;
+        act(input, save, play);
+        if (leaves) return;
+        turn(input, save, play);
+        if (tiles.limit > 0) tiles.scroll(held, input, play);
+    }
+    // 020A43B0 alone. The sprites of the tabs and of the bar do the rest: they call the two functions below.
+    template <class Play>
+    void act(const Input& input, map::Save& save, Play&& play) {
         if (current == Step::closed) return;
         if (current == Step::leave) { // 020A4964
             if (--framesLeft <= 0) current = Step::closed;
@@ -80,10 +89,14 @@ public:
         else if (held == Pen::entry) drop(input, save, play);
         else if (input.released) held = Pen::free;
         if (tabWait) --tabWait;
-
-        turn(input, save, play);
-        if (tiles.limit > 0) tiles.scroll(held, input, play);
     }
+    void turnTo(Slot slot, const map::Save& save) {
+        shown = slot;
+        tabWait = 8;
+        tiles.scrolled = 0;
+        fill(save);
+    }
+    void scrollTo(int place) { tiles.scrolled = place; }
 
 private:
     static constexpr unsigned firstBattleItem = 47, battleItems = 30, gearItems = 46;
@@ -173,10 +186,7 @@ private:
     void turn(const Input& input, const map::Save& save, Play&& play) {
         const auto tab = unsigned(input.x) / 24;
         if (held != Pen::tab || tabWait || input.y >= 32 || tab >= tabs() || Slot(tab) == shown) return;
-        shown = Slot(tab);
-        tabWait = 8;
-        tiles.scrolled = 0;
-        fill(save);
+        turnTo(Slot(tab), save);
         play(Sound::move);
     }
 };

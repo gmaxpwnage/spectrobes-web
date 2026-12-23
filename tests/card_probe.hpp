@@ -58,7 +58,7 @@ inline void testCards() {
 
 } // namespace card_test
 
-struct CardScene {
+struct CardTest {
     card_test::CardHost host;
     spectrobes::CardCodes codes;
     spectrobes::CardReader reader{codes};
@@ -66,16 +66,16 @@ struct CardScene {
 
 extern "C" {
 
-__declspec(dllexport) CardScene* cardCreate(const uint8_t* sides, const uint8_t* holes, const uint8_t* side) {
-    auto* scene = new CardScene;
+__declspec(dllexport) CardTest* cardCreate(const uint8_t* sides, const uint8_t* holes, const uint8_t* side) {
+    auto* scene = new CardTest;
     for (auto& order : scene->codes.sides) for (auto& place : order) place = *sides++;
     for (auto& card : scene->codes.holes) for (auto& place : card) place = *holes++;
     for (auto& value : scene->codes.side) value = *side++;
     return scene;
 }
-__declspec(dllexport) void cardDestroy(CardScene* self) { delete self; }
+__declspec(dllexport) void cardDestroy(CardTest* self) { delete self; }
 
-__declspec(dllexport) int cardUpdate(CardScene* self, int x, int y, int pressed, int accept, int* sounds, int* state) {
+__declspec(dllexport) int cardUpdate(CardTest* self, int x, int y, int pressed, int accept, int* sounds, int* state) {
     self->host.sounds.clear();
     self->reader.update({x, y, pressed != 0, accept != 0}, self->host);
     std::copy(self->host.sounds.begin(), self->host.sounds.end(), sounds);

@@ -97,10 +97,7 @@ public:
     template<class Sound>
     void update(const ViewerInput& input, Sound&& sound) {
         if (done) return;
-        step();
-        // 020A8DA4
-        if (input.turnLeft) turn = uint16_t(turn - degree);
-        else if (input.turnRight) turn = uint16_t(turn + degree);
+        advance(input);
         for (unsigned i = 0; i < 3; ++i) pressColor(i, input, sound);
         if (family < lastFamily) {
             for (unsigned i = 0; i < 2; ++i) pressPartButton(i, input, sound);
@@ -112,69 +109,13 @@ public:
         pressBack(input, sound);
     }
 
-private:
+    // The parts of a frame for a host that runs the buttons with their sprites: the task, then one call for each button.
     enum : uint8_t { turnBack = 0x10, turnOn = 0x20, previous = 0x40, next = 0x80 };
-
-    static unsigned firstOf(const std::array<bool, 3>& known) {
-        for (unsigned i = 0; i < 3; ++i)
-            if (known[i]) return i;
-        return 0;
-    }
-    unsigned partsKnown() const {
-        unsigned count = 0;
-        for (bool known : forms[place].parts) count += known;
-        return count;
-    }
-
-    // 020AD700: a new model starts small, turned to its own side.
-    void load() {
-        modelLoaded = true;
-        target = forms[place].size;
-        size = 0;
-        turn = uint16_t(forms[place].facing * degree);
-    }
-
-    void step() {
-        switch (state) {
-        case State::changing:  // 020A8994
-            if (flags & next) ++place;
-            else if (flags & previous) --place;
-            flags &= ~(next | previous);
-            color = firstOf(forms[place].colors);
-            part = firstOf(forms[place].parts);
-            modelLoaded = false;
-            if (forms[place].known) load();
-            state = State::growing;
-            break;
-        case State::leaving:  // 020A853C
-            if (++waited >= leaveFrames) done = true;
-            break;
-        case State::partChosen:  // 020A87B8
-            state = State::shown;
-            break;
-        case State::colorChosen:  // 020A8574 loads the model again at its full size, in the same turn.
-            modelLoaded = true;
-            target = forms[place].size;
-            size = target;
-            state = State::shown;
-            break;
-        case State::shrinking:  // 020A8470
-            if (modelLoaded) size -= target / 8;
-            if (!modelLoaded || size <= 0) {
-                if (modelLoaded) size = 0;
-                state = State::changing;
-            }
-            break;
-        case State::growing:  // 020A8374
-            if (modelLoaded) size += target / 18;
-            if (!modelLoaded || size >= target) {
-                if (modelLoaded) size = target;
-                state = State::shown;
-            }
-            break;
-        case State::shown:
-            break;
-        }
+    void advance(const ViewerInput& input) {
+        step();
+        // 020A8DA4
+        if (input.turnLeft) turn = uint16_t(turn - degree);
+        else if (input.turnRight) turn = uint16_t(turn + degree);
     }
 
     static bool inside(const ViewerInput& input, int left, int top, int right, int bottom) {
@@ -315,6 +256,70 @@ private:
         sound(backSound);
     }
 
+private:
+
+    static unsigned firstOf(const std::array<bool, 3>& known) {
+        for (unsigned i = 0; i < 3; ++i)
+            if (known[i]) return i;
+        return 0;
+    }
+    unsigned partsKnown() const {
+        unsigned count = 0;
+        for (bool known : forms[place].parts) count += known;
+        return count;
+    }
+
+    // 020AD700: a new model starts small, turned to its own side.
+    void load() {
+        modelLoaded = true;
+        target = forms[place].size;
+        size = 0;
+        turn = uint16_t(forms[place].facing * degree);
+    }
+
+    void step() {
+        switch (state) {
+        case State::changing:  // 020A8994
+            if (flags & next) ++place;
+            else if (flags & previous) --place;
+            flags &= ~(next | previous);
+            color = firstOf(forms[place].colors);
+            part = firstOf(forms[place].parts);
+            modelLoaded = false;
+            if (forms[place].known) load();
+            state = State::growing;
+            break;
+        case State::leaving:  // 020A853C
+            if (++waited >= leaveFrames) done = true;
+            break;
+        case State::partChosen:  // 020A87B8
+            state = State::shown;
+            break;
+        case State::colorChosen:  // 020A8574 loads the model again at its full size, in the same turn.
+            modelLoaded = true;
+            target = forms[place].size;
+            size = target;
+            state = State::shown;
+            break;
+        case State::shrinking:  // 020A8470
+            if (modelLoaded) size -= target / 8;
+            if (!modelLoaded || size <= 0) {
+                if (modelLoaded) size = 0;
+                state = State::changing;
+            }
+            break;
+        case State::growing:  // 020A8374
+            if (modelLoaded) size += target / 18;
+            if (!modelLoaded || size >= target) {
+                if (modelLoaded) size = target;
+                state = State::shown;
+            }
+            break;
+        case State::shown:
+            break;
+        }
+    }
+
     std::array<ViewerForm, 3> forms;
     unsigned family;
     State state = State::growing;
@@ -350,6 +355,11 @@ public:
     template<class Sound>
     void update(const ViewerInput& input, Sound&& sound) {
         if (done) return;
+        advance(input);
+        pressBack(input, sound);
+    }
+
+    void advance(const ViewerInput& input) {
         switch (state) {
         case State::changing:  // 020A8360
             state = State::growing;
@@ -371,7 +381,11 @@ public:
         for (unsigned i = 0; i < 3; ++i)
             if (models[i] && (input.turnLeft || input.turnRight))
                 turns[i] = uint16_t(turns[i] + (input.turnLeft ? -degree : degree));
-        // 020AC594
+    }
+
+    // 020AC594
+    template<class Sound>
+    void pressBack(const ViewerInput& input, Sound&& sound) {
         if (state == State::shown && !backPressed &&
             ((input.pressed && input.x >= 208 && input.x <= 255 && input.y >= 0 && input.y <= 15) || input.back)) {
             backPressed = true;

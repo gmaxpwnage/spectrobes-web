@@ -116,6 +116,11 @@ public:
     Programs(const Programs&) = delete;
     Programs& operator=(const Programs&) = delete;
 
+    // False for a function without anything in it
+    bool does(uint32_t address) const { return controllerTag(image, address) != 0; }
+    const Lineup& team(unsigned side) const { return fieldBattle->teams[side]; }
+    const FieldBattle& encounter() const { return *fieldBattle; }
+    const Stage* arenaOfBattle() const { return stage ? &*stage : nullptr; }
     const StageLayer* backdrop() const { return stage ? &stage->backdrop : nullptr; }
 
     auto& script(unsigned index) { return partyScripts[index]->reader; }
@@ -186,7 +191,37 @@ private:
     bool deployField(const Stage& stage) {
         for (auto& slot : partyScripts) slot.reset();
         for (auto& slot : actorScripts) slot.reset();
-        return deployTeams(stage, fieldBattle->encounter, fieldBattle->teams);
+        if (!deployTeams(stage, fieldBattle->encounter, fieldBattle->teams)) return false;
+        if (scene.argument & 2) strikeOpponents();
+        return true;
+    }
+
+    // 020975F4. The battle resumed after an Ultimate: its blast hits every opponent. Two partners whose elements suit each
+    // other hit harder.
+    void strikeOpponents() {
+        const unsigned side = scene.combat.comboSide & 1;
+        const uint16_t combo = scene.previousCombo;
+        int strength = 4096;
+        uint32_t blast = 0x020F36C8;
+        if (combo >> 8 == 2) {
+            const auto& a = fieldBattle->teams[side].details[1];
+            const auto& b = fieldBattle->teams[side].details[2];
+            const int suits = (a.value56 == b.value58) + (b.value56 == a.value58);
+            strength = suits == 2 ? 0x1570 : suits ? 0x12B8 : 4096;
+        } else if (!image.word(0x020E743C + 4 * (combo & 255), blast)) return;
+        for (unsigned slot = 0; slot < 3; ++slot) {
+            const unsigned index = (1 - side) * 3 + slot;
+            const auto& unit = scene.units[index];
+            const Spawn place{side, scene.units[side * 3].rotation[0].angle >> 12, unit.center.x >> 12, unit.center.y >> 12, unit.altitude >> 12};
+            if (unit.present && health(index)) {
+                const int actor = spawn(blast, place);
+                if (actor < 0) return;
+                scene.actors[actor].owner = int(side * 3);
+                auto& power = scene.actors[actor].power;
+                power = int16_t(int64_t(power) * strength >> 12);
+            }
+            if (!slot) spawn(0x020F0F98, place);
+        }
     }
 
 public:
@@ -288,7 +323,7 @@ public:
     void run(Pass pass) {
         if (pass == Pass::stage && stage) stage->turn();
         if (pass != Pass::advanceAnimations) return Services::run(pass);
-        ++frames;
+        frames += 2;  // a frame of the battle takes two of the screen's
         for (unsigned i = 0; i < partyScripts.size(); ++i)
             if (scene.units[i].present && partyScripts[i]) script(i).animation.advance();
         for (unsigned i = 0; i < actorScripts.size(); ++i)
@@ -323,7 +358,8 @@ public:
         const bool parent = unsigned(actor.parent) < scene.actors.size() && scene.actors[actor.parent].present;
         EffectUpdate<Host> single{actor, owner, alive(actor.owner), parent, unit(actor.aim.index), alive(actor.aim.index),
                                   scene.camera, this->movementTables(), int(actorScript(index).read(actorScript(index).definition + 112)), host};
-        if (!owner || !single.run(tag)) this->actorCallback(update, index, actor);
+        // Only the flash of an Ultimate belongs to nobody.
+        if ((!owner && tag != 0x020B5548) || !single.run(tag)) this->actorCallback(update, index, actor);
     }
 
     uint32_t commandDefinition(unsigned index) {

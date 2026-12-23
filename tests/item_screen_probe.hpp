@@ -10,7 +10,7 @@ inline void testItemScreen() {
     using List = ItemScreen::List;
     using Step = ItemScreen::Step;
     map::Save save;
-    save.mapId = 0x2000;
+    save.location.flags = 0x2000;
     save.party.inventory[0] = 1;  // 47 leaves the field.
     save.party.inventory[20] = 2; // 67 heals the Spectrobes by 50 points.
     save.party.selectedItem = 67;
@@ -87,7 +87,7 @@ struct ItemVisit {
 
 extern "C" ItemVisit* itemsCreate(const ItemSave* in, int findings, const uint8_t* table, unsigned size) {
     map::Save save;
-    save.mapId = in->mapId;
+    save.location.flags = in->mapId;
     save.party.hp = in->hp;
     save.maxHp = in->maxHp;
     save.setFlag(162, in->mayDiscard);

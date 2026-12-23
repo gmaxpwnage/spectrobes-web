@@ -53,10 +53,10 @@ inline book::SceneHost bookHost(Console& c) {
 class BookScreen : public Screen {
 public:
     BookScreen(Console& c, const Collection& collection, const std::array<bool, book::specials>& forms, const PictureBook::Choice& last)
-        : console(c), scene(collection, forms, last, (c.begin(3), bookHost(c))) { c.blank(); }
+        : console(c), scene(collection, forms, last, (c.begin(3), bookHost(c))) { c.sound(0, 2), c.blank(); }
 
     bool frame(const Input& in) override {
-        scene.frame({in.pressed, in.released, in.x, in.y, (in.newKeys & Input::b) != 0}, {});
+        scene.frame({in.pressed, in.released, in.x, in.y, (in.newKeys & Input::b) != 0}, [this](auto sound) { console.sound(1, unsigned(sound)); });
         console.blank();
         return scene.phase() != book::BookScene::Phase::over;
     }

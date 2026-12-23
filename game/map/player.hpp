@@ -72,6 +72,7 @@ struct Player {
     std::array<uint16_t, 7> partySlots{};
     Triggers triggers;
     bool triggersEnabled = false;
+    bool steadyWalk = false;  // the walks of events go straight on, unlike the original
 
     // 0209EA6C. The arrival update follows the last interpolation tick.
     // It writes a trail sample even when the player has already stopped.
@@ -89,7 +90,12 @@ struct Player {
             gait = walk.run ? 8 : 0;
             heading = save.location.heading;
             animate(save, host);
-            if (!walk.ignoreGround) resolveGround(save, field, tasks, host);
+            if (!walk.ignoreGround) {
+                const auto way = position;
+                resolveGround(save, field, tasks, host);
+                // Where the ground ends, the original holds the player and makes up for the whole way in the last frames.
+                if (steadyWalk && (position.x != way.x || position.z != way.z)) position = way, slide = 0;
+            }
         } else {
             heading = save.location.heading = keypadHeading(walk.facing);
             speed = 0;

@@ -74,8 +74,8 @@ struct RoomScenery {
         case 0x4208: return replaced({278528, 122880, -229376}, 0x7FF8, {266240, 131072, -217088});  // 020ADB34
         case 0x4300: return only({688128, 40960, -602112});                                        // 020ADAA4
         case 0x4308: return only({294912, 32768, -491520});                                        // 020ADA60
-        case 0x4310: return only({221184, 40960, -110592});                                        // 020ADA1C
-        case 0x4318:                                                                               // 020AD968
+        case 0x4400: return only({221184, 40960, -110592});                                        // 020ADA1C
+        case 0x4408:                                                                               // 020AD968
             return {{{device, after, {221184, 40960, -483328}, 0xC004}, {beam, always, {221184, 40960, -110592}}}, {{1, 542, true}}};
         case 0x5100: return replaced({643072, 61440, -22528}, 0x7FF8, {577536, 63488, -22528}, 0);   // 020AD864
         case 0x5200: return replaced({1097728, 60211, -409600}, 0x7FF8, {1024000, 65536, -421888});  // 020AD77C

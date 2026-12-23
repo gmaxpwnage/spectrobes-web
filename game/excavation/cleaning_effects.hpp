@@ -13,7 +13,7 @@ namespace spectrobes::excavation {
 
 struct CleaningEffects {
     // The textures in the order in which they are loaded
-    enum Texture : uint8_t { rock, otherRock, soil = 8, rings, haze, sparks, blast, ray, breath, otherBreath };
+    enum Texture : uint8_t { rock, otherRock, soil = 8, rings, haze, sparks, blast, ray, breath, otherBreath, charge, frame, count };
     struct Corner {
         int16_t u, v, x, y, z = 0;  // sixteenths of a texel, and 1.0 is 4096
     };
@@ -45,6 +45,7 @@ struct CleaningEffects {
         uint16_t age;  // 0 for none
         int32_t x, y;
     };
+    // One that is over still sends its place: a shape without corners. The same in pieces().
     static Shapes sparkle(std::array<Spark, 20>& all) {
         constexpr std::array<int, 4> steps{4, 8, 16, 20};  // 020AFB80
         Shapes shapes;
@@ -54,6 +55,7 @@ struct CleaningEffects {
             const int step = stage(steps, s.age);
             if (step == 4) {
                 s.age = 0;
+                shapes.push_back({sparks, 0, {s.x, s.y, 65536}, {}, {}, {}});
                 continue;
             }
             const int size = s.age * 4096 / 10 * 16;
@@ -64,6 +66,34 @@ struct CleaningEffects {
     }
 
     static constexpr int workX = -6553;
+    // 0209A748. Tool 5 while it turns, in two pictures over each other: `ticks` counts to 31, and the size grows on.
+    static Shapes charging(uint32_t ticks, uint32_t angle) {
+        const int step = int(ticks >> 3), size = int(angle) / 10 * 16 >> 5;
+        const auto picture = square(step % 2, step / 2, 64, -8192, 7936);
+        return {{charge, 0x211C00C1, {workX, 0, 98304}, {size, size, 4096}, {}, picture},
+                {charge, 0x211C00C1, {workX, 0, 94208}, {size, size, 4096}, {0, 0, uint16_t(ticks << 10)}, picture}};
+    }
+    // 0209A380. The ten pieces of tool 5 after the blast, as they are before the rules move them
+    template <class Pieces>
+    static Shapes pieces(const Pieces& all) {
+        constexpr std::array<int, 4> steps{4, 8, 16, 20};  // 020AFB80
+        Shapes shapes;
+        for (int i = 0; i < int(all.size()); ++i) {
+            const auto& f = all[unsigned(i)];
+            const int age = f.frame >> 2, step = stage(steps, age);
+            if (!f.frame) continue;
+            if (step == 4) {
+                shapes.push_back({sparks, 0, {f.x, f.y, 98304}, {}, {}, {}});
+                continue;
+            }
+            const int size = f.frame * 4096 / 10 * 16;
+            shapes.push_back({sparks, 0x210000C1 | uint32_t(28 - age / 2) << 16, {f.x, f.y, 98304}, {size, size, 4096}, {}, square(i & 3, step, 32, -410, 384)});
+        }
+        return shapes;
+    }
+    // 0209A1D8. A frame over everything
+    static Shape border() { return {frame, 0x3F1800C1, {0, 0, -65536}, {65536, 65536, 65536}, {}, screenOf(3568, 0, 3056)}; }
+
     // 0209B0F8. The four rings of tool 7, by their size up to 191
     static Shapes waves(const std::array<int32_t, 4>& sizes) {
         constexpr std::array<int, 8> steps{48, 80, 104, 120, 136, 152, 160, 192};  // 020AFBE4
@@ -103,20 +133,24 @@ struct CleaningEffects {
 
     // 0209C048. The triangles of the layers of rock. Each turns around its middle, and the layers alternate between
     // two textures. A layer without triangles is left out.
+    static Shapes layer(const RockSlabs& rocks, unsigned i) {
+        Shapes shapes;
+        const Slab& slab = rocks.slabs[i];
+        if (!slab.remaining) return shapes;
+        for (const Shard& shard : slab.shards) {
+            if (shard.state == Shard::State::gone) continue;
+            const Vector3 at{shard.position.x + shard.center.x * 16, shard.position.y + shard.center.y * 16, slab.depth + shard.position.z + shard.center.z * 16};
+            Shape s{i & 1 ? otherRock : rock, 0x201F00C1, at, {65536, 65536, 65536}, shard.rotation, {}};
+            for (unsigned c = 0; c < 3; ++c)
+                s.corners.push_back({int16_t(shard.texture[c].x >> 8), int16_t(shard.texture[c].y >> 8), int16_t(shard.corners[c].x - shard.center.x), int16_t(shard.corners[c].y - shard.center.y), int16_t(shard.corners[c].z - shard.center.z)});
+            shapes.push_back(s);
+        }
+        return shapes;
+    }
     static Shapes layers(const RockSlabs& rocks) {
         Shapes shapes;
-        for (unsigned i = 0; i < rocks.slabs.size(); ++i) {
-            const Slab& slab = rocks.slabs[i];
-            if (!slab.remaining) continue;
-            for (const Shard& shard : slab.shards) {
-                if (shard.state == Shard::State::gone) continue;
-                const Vector3 at{shard.position.x + shard.center.x * 16, shard.position.y + shard.center.y * 16, slab.depth + shard.position.z + shard.center.z * 16};
-                Shape s{i & 1 ? otherRock : rock, 0x201F00C1, at, {65536, 65536, 65536}, shard.rotation, {}};
-                for (unsigned c = 0; c < 3; ++c)
-                    s.corners.push_back({int16_t(shard.texture[c].x >> 8), int16_t(shard.texture[c].y >> 8), int16_t(shard.corners[c].x - shard.center.x), int16_t(shard.corners[c].y - shard.center.y), int16_t(shard.corners[c].z - shard.center.z)});
-                shapes.push_back(s);
-            }
-        }
+        for (unsigned i = 0; i < rocks.slabs.size(); ++i)
+            for (auto& s : layer(rocks, i)) shapes.push_back(std::move(s));
         return shapes;
     }
 

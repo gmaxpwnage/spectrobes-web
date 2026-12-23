@@ -193,6 +193,11 @@ struct MenuPictures {
         arrows[1]->x = homes[1] - offset - apart;
     }
 
+    // The microphone's page has the arrows the other way around (the end of 0209B78C and 0209C504).
+    void turnArrows(bool swapped) {
+        for (int i = 0; i < 2; ++i) play(*arrows[i], (i == 1) == swapped ? 0x020CDE90 : 0x020CDF08);
+    }
+
     // 020A2388, 020A23B4 and 020A23E4
     void hideLetters() {
         for (auto* s : letters)

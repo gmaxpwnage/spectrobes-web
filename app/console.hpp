@@ -11,6 +11,7 @@
 #include "../game/screen_host.hpp"
 #include "../game/sprite_list.hpp"
 #include "cartridge.hpp"
+#include "speaker.hpp"
 #include "memory.hpp"
 
 namespace app {
@@ -20,6 +21,7 @@ struct Input {
     bool pressed = false, released = false, touching = false;  // the pen, in this frame
     int x = 0, y = 0;
     uint16_t keys = 0, newKeys = 0;                            // as in the console's register, 1 for a key that is down
+    bool blowing = false;                                      // into the microphone
     enum Key : uint16_t { a = 1, b = 2, select = 4, start = 8, right = 16, left = 32, up = 64, down = 128, r = 256, l = 512, x_ = 1024, y_ = 2048 };
 };
 
@@ -30,12 +32,19 @@ public:
     Memory memory;
     Pack common, localized;
     font::Renderer text;
+    Speaker speaker;
 
     explicit Console(std::vector<uint8_t> dump) : cartridge(std::move(dump)), program(cartridge.program()) {
         const Bytes image{program.data.data(), program.data.size()};
-        const auto table = [&](uint32_t address) { return image.slice(address - program.address, 4 * fileCount + 4); };
-        common = {table(0x02069584), cartridge.file("PackData/_out.pck")};
-        localized = {table(0x0205F8B8), cartridge.file("PackData/_out_US.pck")};
+        // A table of places ends with the size of its pack.
+        const auto pack = [&](uint32_t address, const char* path) {
+            const auto payload = cartridge.file(path);
+            const uint32_t from = address - program.address;
+            uint32_t size = 0;
+            while (image.contains(from + size, 4) && image.word(from + size) < payload.size) size += 4;
+            return Pack{image.slice(from, size + 4), payload};
+        };
+        common = pack(0x02069584, "PackData/_out.pck"), localized = pack(0x0205F8B8, "PackData/_out_US.pck");
         if (!common.offsets.data || !localized.offsets.data) throw std::runtime_error("The program on this cartridge is incomplete.");
         auto fonts = font::Resources::load(common);
         if (!fonts) throw std::runtime_error("The fonts on this cartridge are damaged.");
@@ -44,11 +53,21 @@ public:
     }
     Console(const Console&) = delete;
 
-    // A scene starts with empty memory, the program and its overlay.
+    // A scene starts with empty memory, the program and its overlay. Only the random numbers go on from the scene before:
+    // the game sets them once, when the console is turned on (02007B0C).
+    bool seeded = false, repeats = false;  // repeats: every scene starts with the same random numbers, for tests
     void begin(unsigned overlay) {
+        const bool goesOn = seeded && !repeats;
+        const uint16_t seed = goesOn ? memory.half(0x02075070) : 0x1972, mix = goesOn ? memory.half(0x02075074) : 0x0917;
         memory.reset(), queue.clear();
+        // The banks of sounds in the rows of the scenes. The slides, the briefing and the films have others.
+        using Groups = spectrobes::sound::Library::Groups;
+        sounds().asked.clear();
+        sounds().load(overlay <= 1 ? Groups{0, 1, 2} : overlay == 4 ? Groups{1, 3, -1} : overlay == 9 ? Groups{5, -1, -1} : Groups{0, 1, 4});
         if (overlay != loaded) code = cartridge.overlay(overlay), loaded = overlay;
         for (const auto* image : {&program, &code}) memory.write(image->address, image->data.data(), uint32_t(image->data.size()));
+        memory.writeHalf(0x02075070, seed), memory.writeHalf(0x02075074, mix), seeded = true;
+        if (repeats) text.ink = 2;  // 0208A758 also stays from scene to scene
     }
 
     // 0201E56C for text backgrounds: colors, tiles and maps, 28 bytes for each.
@@ -68,9 +87,38 @@ public:
         }
         set(12, 0x06400000, 32), set(13, 0x06600000, 32);
     }
+    int rank(unsigned experience) {  // 02013A68, the excavation level
+        for (unsigned i = 0; i < 6; ++i)
+            if (experience < memory.half(0x02075244 + 2 * i)) return int(i) + 1;
+        return 0;
+    }
     uint32_t slot(unsigned number) { return memory.word(layers + 28 * number); }
 
     Bytes file(const std::string& path) const { return cartridge.file(path); }
+    // The sounds of the game (0202752C and its neighbors)
+    spectrobes::sound::Library& sounds() {
+        if (!speaker.game) {
+            using spectrobes::sound::Tables;
+            Tables t;
+            fast(Tables::sineAt, t.sine.data(), sizeof t.sine), fast(Tables::decibelsAt, t.decibels.data(), sizeof t.decibels);
+            fast(Tables::attackAt, t.attack.data(), sizeof t.attack);
+            speaker.game = std::make_unique<spectrobes::sound::Library>(cartridge.file("Sound/sound_data.sdat"), t);
+        }
+        return *speaker.game;
+    }
+    // Most scenes name a handle and a number. The first handle has the music.
+    void sound(unsigned handle, unsigned number) { handle ? void(sounds().effect(int(handle), 0, int(number))) : sounds().music(0, int(number)); }
+    // From the faster memory of both processors
+    void fast(uint32_t at, void* to, size_t size) {
+        auto* out = static_cast<uint8_t*>(to);
+        if (quick.empty()) {
+            quick = cartridge.fast();
+            for (auto& image : cartridge.fast(true)) if (image.address >= 0x03000000) quick.push_back(std::move(image));
+        }
+        for (const auto& image : quick)
+            if (at >= image.address && at + size <= image.address + image.data.size()) return void(std::copy_n(&image.data[at - image.address], size, out));
+        throw std::runtime_error("The program on this cartridge is incomplete.");
+    }
     static Bytes need(const Pack& pack, unsigned file, uint32_t at = 0, uint32_t size = 0) {
         const auto entry = pack.entry(file);
         const auto part = size ? entry.slice(at, size) : entry;
@@ -127,7 +175,7 @@ public:
     sprites::Host spriteHost() {
         sprites::Host h;
         h.read = [this](uint32_t at) { return memory.word(at); };
-        h.sound = [](uint32_t, uint32_t) {};
+        h.sound = [this](uint32_t handle, uint32_t number) { sound(handle, number); };
         h.fading = [](bool) {};
         h.brightness = [](bool, uint16_t) {};
         const auto unknown = [](uint32_t command) -> bool {
@@ -136,17 +184,23 @@ public:
         h.callback = [](uint32_t callback, sprites::Sprite&) {
             if (callback != 0x0201D2F4 && callback != 0x0201D2F8) throw std::runtime_error("The scene has a sprite with an unknown callback: " + std::to_string(callback));
         };
-        h.command = [unknown](uint32_t command, sprites::Sprite&) { return unknown(command); };
+        h.command = [unknown](uint32_t command, sprites::Sprite& s) {
+            if (command == 0x0201CB64) return s.script -= 4, false;  // the windows' word for "stop here", used by some sprites
+            return unknown(command);
+        };
         h.windowCommand = [unknown](uint32_t command, sprites::Window&) { return unknown(command); };
         return h;
     }
     // 0201CE48, 0201CC70 and 0201CF04 after the shadow was cleared (0201D2F4 is the callback that does nothing)
-    void runSprites(std::vector<sprites::Sprite>& list, const sprites::Host& host, int16_t scrollX = 0, int16_t scrollY = 0) {
-        uint32_t upper = shadowSprites, lower = shadowSprites + 0x400;
+    void runSprites(std::vector<sprites::Sprite>& list, const sprites::Host& host, int16_t scrollX = 0, int16_t scrollY = 0, uint32_t upper = shadowSprites) {
         sprites::runList(list, host);
+        drawSprites(list, scrollX, scrollY, upper);
+        sprites::settle(list);
+    }
+    void drawSprites(const std::vector<sprites::Sprite>& list, int16_t scrollX = 0, int16_t scrollY = 0, uint32_t upper = shadowSprites) {
+        uint32_t lower = shadowSprites + 0x400;
         sprites::drawList(list, scrollX, scrollY, upper, lower, [this](uint32_t at) { return memory.half(at); },
                           [this](uint32_t at, uint16_t v) { memory.writeHalf(at, v); });
-        sprites::settle(list);
     }
 
     // What waits for the blank between two pictures.
@@ -155,7 +209,7 @@ public:
     // 02007A88. Its two numbers stay where the game has them.
     unsigned random(unsigned limit) {
         spectrobes::Random r{memory.half(0x02075070), memory.half(0x02075074)};
-        const auto value = r.below(uint16_t(limit));
+        const auto value = r.below(limit);
         return memory.writeHalf(0x02075070, r.seed), memory.writeHalf(0x02075074, r.mix), value;
     }
     void clearSprites() {
@@ -171,8 +225,8 @@ public:
     }
 
 private:
-    static constexpr unsigned fileCount = 0x7D3;
     Cartridge cartridge;
+    std::vector<Cartridge::Image> quick;
     Cartridge::Image program, code;
     unsigned loaded = ~0u;
     font::Resources letters;

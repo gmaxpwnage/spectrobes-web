@@ -91,16 +91,40 @@ public:
     int slide() const { return position; }         // Of the whole ring.
     // After it has closed: the entry that was chosen, or `wayBack`.
     int chosen() const { return *choice; }
+    bool decided() const { return choice.has_value(); }  // The ring will not come back.
+
+    // For the pictures.
+    enum class Panel : uint8_t { showing, starting, moving, closing, closed };
+    Panel panelStep() const { return panel; }
+    int way() const { return slideDirection; }           // Which way the ring left last.
+    int pushDepth(int entry) const { return pushes[unsigned(entry)]; }
+    int slot(int entry) const { return slots[unsigned(entry)]; }
+    bool turning() const { return turn != Turn::starting; }
+    bool folding() const { return exit == Exit::folding; }
+    bool pressing() const { return pressesName; }        // The name of the entry is held down.
+    bool cursorRuns() const { return usable; }
+    // What happened in the last update.
+    struct Marks {
+        bool turns = false, settles = false, chooses = false, blinks = false, closes = false;
+        Panel panel = Panel::showing;                    // What it did, and what it saw then:
+        bool pressed = false, turning = false;
+        Ring ring = Ring::growing;
+        int way = 1;                                     // The map moves the way the ring left last.
+        int glows = none, fades = none, darkens = none;  // Entries whose glow comes, goes or is gone.
+    };
+    const Marks& marks() const { return happened; }
 
     static constexpr int fullSize = 0x4999;
 
     template<class Host>
     void update(const Input& input, Host& host) {
+        happened = {};
         control(input, host);
+        happened.way = slideDirection;
         moveMap();
         movePanel(input, host);
         moveRing(input, host);
-        if (fadeRuns) --fade;
+        if (fadeRuns) fade -= fadeStep;
         if (!--pictureLeft) pictureLeft = pictureFrames;
     }
 
@@ -122,7 +146,6 @@ private:
             return true;
         }
     };
-    enum class Panel : uint8_t { showing, starting, moving, closing, closed };
     enum class Map : uint8_t { resting, starting, moving };
     enum class Turn : uint8_t { starting, turning, done };
     enum class Exit : uint8_t { away, folding, folded, changed };
@@ -139,7 +162,7 @@ private:
     bool cancelled = false, turnedAway = false;
     int blinks = 0;
     static constexpr int pictureFrames = 4;
-    int pictureLeft = pictureFrames; // Of the button at the top.
+    int pictureLeft = 2;  // Of the button at the top, whose first picture comes a frame after the menu.
 
     // The marker, always by way of the middle.
     Panel panel = Panel::showing;
@@ -170,12 +193,14 @@ private:
     Point pressedAt{undecided, undecided};
 
     // The glow of the entry that was in front.
-    int glowing = none, fading = none, fade = 0;
+    int glowing = none, fading = none, fade = 0, fadeStep = 1;
     bool fadeStarts = false, fadeRuns = false;
 
     Exit exit = Exit::away;
-    int slideDirection = 0, position = resting;
+    int slideDirection = 1, position = resting;
     bool arrived = true;
+    bool pressesName = false;
+    Marks happened;
 
     const MenuPage& menu() const { return pages[unsigned(current)]; }
     int place(int entry) const { return menu().place[unsigned(entry)]; }
@@ -188,7 +213,7 @@ private:
         text = shown;
         if (!cancelled && !goesBack) {
             if (holdsButton) holdButton(input);
-            else if (input.pressed && onButton(input.pen) && !confirmed) holdsButton = true;
+            else if (input.pressed && onButton(input.pen) && !confirmed) holdsButton = pressesName = true;
         }
         if (!confirmed) {
             if (input.cancel) return cancel(host);
@@ -196,6 +221,7 @@ private:
                 goesBack = false;
                 panel = Panel::closing;
                 atOnce = true;
+                slideDirection = -1;
                 return;
             }
         }
@@ -226,6 +252,7 @@ private:
         host.sound(acceptSound);
         host.sound(acceptSound); // The original asks for it twice, too.
         panel = Panel::closing;
+        happened.chooses = true;
         waited = 0;
     }
 
@@ -235,11 +262,11 @@ private:
     // 020AD030. Pulling the pen out of it to one side turns the ring.
     void holdButton(const Input& input) {
         if (input.released) {
-            holdsButton = false;
+            holdsButton = pressesName = false;
             if (onButton(input.pen)) confirmed = true, pushes[unsigned(pressedEntry)] = 0;
             else settles = true;
         } else if (input.pen.x > 192 || input.pen.x < 64) {
-            holdsButton = false;
+            holdsButton = pressesName = false;
             wish = input.pen.x > 128 ? -1 : 1;
             turnBy(wish, 1);
         }
@@ -274,6 +301,7 @@ private:
     template<class Host>
     void movePanel(const Input& input, Host& host) {
         constexpr int closingFrames = 21;
+        happened.panel = panel, happened.pressed = pressesName;
         switch (panel) {
         case Panel::showing:
             if (shown != inFront) panel = Panel::starting;
@@ -300,15 +328,18 @@ private:
             if (!atOnce && waited++ < closingFrames) break;
             panel = choice ? Panel::closed : Panel::showing;
             if (!atOnce) leave(1);
+            happened.closes = true;
             atOnce = false;
             break;
         case Panel::closed: break;
         }
+        happened.turning = turning();
         if (cancelled) blink();
     }
 
     // 020B02A4. The button at the top blinks, while the ring already leaves.
     void blink() {
+        happened.blinks = true;
         if (blinks > 10) {
             blinks = 0;
             pictureLeft = 1;
@@ -338,6 +369,7 @@ private:
     // 020ADAB4
     template<class Host>
     void moveRing(const Input& input, Host& host) {
+        happened.ring = state;
         switch (state) {
         case Ring::growing: { // 020AE798
             backdrop += 74;
@@ -422,6 +454,8 @@ private:
             wish = undecided;
             nextFront = inFront;
             inFront = 0;
+            pressesName = false;
+            happened.turns = true;
             turn = Turn::turning;
             if (!quietExit || framesLeft != 1) host.sound(turnSound);
         } else if (turn == Turn::turning) { // 020AD918
@@ -453,6 +487,7 @@ private:
     // 020AFAEC
     void settle() {
         const int count = menu().count;
+        happened.settles = true;
         for (int i = 1; i <= count; ++i) {
             auto& slot = slots[unsigned(i)];
             slot = ((slot + direction * steps) % count + count) % count;
@@ -461,7 +496,7 @@ private:
                 fading = none;
                 fadeStarts = fadeRuns = false;
             }
-            if (ringAngle == frontAngle) glowing = i;
+            if (ringAngle == frontAngle) glowing = happened.glows = i;
         }
         placeEntries();
         stop();
@@ -472,9 +507,12 @@ private:
         if (fading == none) return;
         if (fadeStarts) {
             fade = glowFrames;
+            fadeStep = state == Ring::leaving ? 2 : 1;
             fadeRuns = true;
             fadeStarts = false;
+            happened.fades = fading;
         } else if (fade <= end) {
+            happened.darkens = fading;
             fading = none;
             fadeRuns = false;
         }
@@ -513,6 +551,7 @@ private:
             if (angle == ringAngle * 182) wish = 0;
             else if (angle < 0x3FFC || angle > 0xBFF4) wish = 1;
             else if (angle < 0xBFF4) wish = -1;
+            if (!wish) pressesName = true;
         }
     }
 
@@ -530,9 +569,9 @@ private:
 
     void release(Point pen) {
         if (std::abs(pen.x - pressedAt.x) > 20 || std::abs(pen.y - pressedAt.y) > 20) {
-            settles = true;
+            settles = true, pressesName = false;
         } else if (!wish) {
-            confirmed = settles = true;
+            confirmed = settles = true, pressesName = false;
         } else if (wish != undecided) {
             const int slot = slots[unsigned(pressedEntry)];
             turnBy(wish, wish < 0 ? slot : menu().count - slot);

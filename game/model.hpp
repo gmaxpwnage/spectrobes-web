@@ -306,9 +306,48 @@ private:
     }
 };
 
+// 0202BBA8, the average of the poses that several clips give a joint. Each
+// clip has the full weight of 4096, as nothing in the game sets another. The
+// products keep 32 bits, and each is rounded down before the sum.
+struct PoseBlend {
+    std::vector<JointPose> poses;
+    unsigned count = 0;
+
+    void add(const JointPose& pose) { poses.push_back(pose), ++count; }
+
+    JointPose pose() const {
+        if (count == 1) return poses[0];
+        const int32_t weight = (4096 + int(count) / 2) / int(count);
+        const auto part = [&](int32_t v) { return int32_t(uint32_t(weight) * uint32_t(v)) >> 12; };
+        const auto join = [&](Vector3& to, Vector3 v) { to.x += part(v.x), to.y += part(v.y), to.z += part(v.z); };
+        JointPose out;
+        out.rotation = {};
+        out.scale = out.inverseScale = {};
+        for (const auto& p : poses) {
+            join(out.scale, p.scale), join(out.inverseScale, p.inverseScale);
+            // The translation has 64-bit products.
+            if (!p.zeroTranslation) {
+                out.translation.x += int32_t(int64_t(p.translation.x) * weight >> 12);
+                out.translation.y += int32_t(int64_t(p.translation.y) * weight >> 12);
+                out.translation.z += int32_t(int64_t(p.translation.z) * weight >> 12);
+            }
+            for (unsigned i = 0; i < 6; ++i) out.rotation[i] += part(p.rotation[i]);
+            out.unitScale &= p.unitScale, out.unitRotation &= p.unitRotation, out.zeroTranslation &= p.zeroTranslation;
+        }
+        using namespace joint_detail;
+        const auto z = normalizedVector(vectorCross(row(out.rotation, 0), row(out.rotation, 1)));
+        const auto x = normalizedVector(row(out.rotation, 0));
+        setRow(out.rotation, 0, x), setRow(out.rotation, 1, vectorCross(z, x)), setRow(out.rotation, 2, z);
+        return out;
+    }
+};
+
 // Clips playing on one model, with their times in 20.12 frames.
 struct ModelAnimation {
     std::optional<JointClip> joints;
+    // More joint clips on the same model. Joints that several of them move get the average.
+    struct Layer { JointClip clip; int time = 0; };
+    std::vector<Layer> layers;
     std::optional<MaterialClip> colors;
     std::optional<TextureClip> textures;
     std::optional<PatternClip> patterns;
@@ -434,9 +473,13 @@ private:
         const auto rest = model.skeleton.pose(index);
         if (!rest) return false;
         auto pose = *rest;
-        if (animation.joints)
-            if (const auto track = animation.joints->trackFor(index))
-                pose = animation.joints->sample(*track, animation.jointTime, *rest);
+        PoseBlend sum;
+        const auto sample = [&](const JointClip& clip, int time) {
+            if (const auto track = clip.trackFor(index)) sum.add(clip.sample(*track, time, *rest));
+        };
+        if (animation.joints) sample(*animation.joints, animation.jointTime);
+        for (const auto& layer : animation.layers) sample(layer.clip, layer.time);
+        if (sum.count) pose = sum.pose();
 
         if (animation.adjust) animation.adjust(index, pose, matrices.current.position);
 
@@ -573,6 +616,11 @@ private:
         uint32_t normal[9];
         std::copy(matrices.current.normal.begin(), matrices.current.normal.end(), normal);
         mode(MatrixMode::texture);
+        if (viewer) {  // the camera is part of the projection
+            uint32_t turn[9];
+            std::copy_n(viewer->camera.begin(), 9, turn);
+            send(Geometry::multiply3x3, turn, 9);
+        }
         send(Geometry::multiply3x3, normal, 9);
         mode(MatrixMode::positionAndNormal);
     }
@@ -581,6 +629,35 @@ public:
     ModelRenderer(const Model& m, const ModelAnimation& a, SceneMaterial s, Sink& out)
         : model(m), animation(a), scene(s), sink(out) {
         unscaled.set(0);
+    }
+
+    // 0202E534 for shape 0 with material 0, without the skeleton. The material's own colors stay as they are in the file.
+    bool drawFirstShape() {
+        const auto scaled = [&](uint32_t by) { if (by != 4096) send(Geometry::scale, {by, by, by}); };
+        scaled(model.meshScale());
+        const auto base = model.material(0, scene);
+        if (!base) return false;
+        state = *base;
+        const size_t at = model.materialRecord(0);
+        state.polygon = uint32_t(model.number(at + 12));
+        if (!(state.polygon & 0x1F0000)) return true;
+        if (state.wireframe) state.polygon &= ~0x1F0000u;
+        send(Geometry::diffuseAmbient, {uint32_t(model.number(at + 4))});
+        send(Geometry::specularEmission, {uint32_t(model.number(at + 8))});
+        send(Geometry::polygonAttributes, {state.polygon});
+        send(Geometry::textureImage, {state.image});
+        send(Geometry::texturePalette, {state.palette});
+        if (state.transformed) {
+            mode(MatrixMode::texture);
+            const auto matrix = Model::textureMatrix(state);
+            send(Geometry::load4x4, matrix.data(), 16);
+            mode(MatrixMode::positionAndNormal);
+        }
+        const auto mesh = model.mesh(0);
+        if (!mesh.data) return false;
+        sink.mesh(mesh);
+        scaled(model.inverseMeshScale());
+        return true;
     }
 
     // 0202E4E4. The low five bits of a command select the handler at 02083B68

@@ -81,6 +81,7 @@ class CameraBuilder {
 
 public:
     const auto& viewInverse() const { return inverseView; }
+    const auto& lens() const { return projection; }
     // 0203C2F8. Columns are right, up, and the direction back to the eye.
     void lookAt(Vector3 eye, Vector3 up, Vector3 target) {
         const auto back = normalizedVector({eye.x-target.x, eye.y-target.y, eye.z-target.z});

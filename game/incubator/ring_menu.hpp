@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <cstdlib>
+#include <functional>
 #include <optional>
 
 #include "../angles.hpp"
@@ -34,6 +35,9 @@ public:
         bool contains(int px, int py) const { return std::abs(px - x) <= radius && std::abs(py - y) <= radius; }
     };
 
+    static constexpr int turnSound = 139;
+    std::function<void(int)> sound = [](int) {};
+
     static constexpr unsigned most = 4;
     static constexpr uint16_t frontAngle = 225 * 182, oneTurn = 0xFFFF;
     static constexpr Layout lights{{0x14C0, 0x14C0, -0x3000}, uint16_t(280 * 182)};
@@ -50,6 +54,7 @@ public:
 
     uint8_t front() const { return chosen; }
     bool turning() const { return turnsLeft != 0; }
+    std::optional<uint8_t> held() const { return touched; } // The entry under the pen.
     uint16_t angle(unsigned entry) const { return angles[entry]; }
 
     // 020ABC50. The chambers open with more than a full turn, which ends at the
@@ -62,12 +67,17 @@ public:
     // Once per frame. `hit` names the place under the pen, counted from the front.
     template <class HitTest>
     Event update(const Input& input, HitTest&& hit) {
-        auto event = Event::none;
-        if (turnsLeft) finishTurn();
-        else if (pause) --pause;
-        else if (entries) event = choose(input, hit);
+        const auto event = decide(input, hit);
         advance();
         return event;
+    }
+    // The first half of a frame, for a scene that draws in between.
+    template <class HitTest>
+    Event decide(const Input& input, HitTest&& hit) {
+        if (turnsLeft) finishTurn();
+        else if (pause) --pause;
+        else if (entries) return choose(input, hit);
+        return Event::none;
     }
 
     // 020A53C0, 020AAF74 and 020AD510
@@ -130,6 +140,7 @@ private:
         turnsLeft = times;
         direction = way = int8_t(towards);
         previous = chosen;
+        sound(turnSound);
         return Event::turned;
     }
 

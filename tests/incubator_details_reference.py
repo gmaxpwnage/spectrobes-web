@@ -27,13 +27,13 @@ def compare_incubator_details(rom, native, cases=1500, pixels=40000, seed=0x020A
     screen.write(TABLE, rng.randbytes(80 * 64))
     drawings = 0
     for case in range(cases):
-        scroll = few(-7, 0, 1, 35, 36, 44, rng.randrange(2419), rng.randrange(2419))
+        scroll = few(-7, 0, 1, 95, 96, 104, rng.randrange(2419), rng.randrange(2419))
         drawn, again = few(scroll, 0, rng.randrange(2419)), rng.randrange(2)
         cards = [v for _ in range(31) for v in (few(0, rng.randrange(1, 300)), few(0, 1, 100))]
         for i in range(31):
             screen.write(RECORDS + 64 * i, pack('<2H', *cards[2 * i:2 * i + 2])), screen.write(STATE + 2176 + 4 * i, words(RECORDS + 64 * i))
         screen.write(STATE + 2304, words(TABLE)), screen.write(STATE + 0x3C, words(ROWS)), screen.write(ROWS, rng.randbytes(384))
-        screen.write(STATE + 0x30, pack('<2h2xhH', scroll, drawn, 36, again))
+        screen.write(STATE + 0x30, pack('<2h2xhH', scroll, drawn, 96, again))
         screen.write(frames, rng.randbytes(2048)), screen.write(papers, rng.randbytes(2048)), screen.write(DISPLAY + 26, pack('<HHH', 7, 0, 9))
         mine = [(c.c_uint16 * 1024).from_buffer_copy(screen.read(at, 2048)) for at in (frames, papers)]
         state = (c.c_int * 3)(scroll, drawn, again)

@@ -1,4 +1,4 @@
-"""The updates of single effects in a battle, overlay 4: each of the 135 functions over random effects, owners and targets."""
+"""The updates of single effects in a battle, overlay 4: each of the 151 functions over random effects, owners and targets."""
 import ctypes as c
 from random import Random
 from struct import pack, unpack_from
@@ -16,13 +16,14 @@ UPDATES = '''
 20AD354 20AD3AC 20B2DFC 20ADB3C 20ADB94 20AE674 20AE6CC 20AF404 20B1A88 20AC5E0 20AD0D8 20AD148 20AE354 20AE4FC 20AE7CC 20AE8DC 20B29C4
 20AEE80 20AEEF8 20B2194 20B5C00 20B5D44 20B5DB0 20B5E1C 20AC768 20AF640 20B0474 20B0BA0 20B230C 20B2A48 20AF12C 20B3DB4 20B3E4C 20AB78C
 20B3150 20B37FC 20B356C 20B3718 20ACB80 20ACC94 20ADFE4 20B2738 20B5F54 20B6020 20B60EC 20B61B8 20B6284 20B6350 20B641C 20B64E8 20B65B4
-20B6680 20B2D50 20AE09C 20AE158 20B1158 20A8320 20B5A6C 20B5B40 20B23AC 20B1898 20AFD04 20AFDEC 20B0010 20B17AC 20ABD88 20AFECC'''
+20B6680 20B2D50 20AE09C 20AE158 20B1158 20A8320 20B5A6C 20B5B40 20B23AC 20B1898 20AFD04 20AFDEC 20B0010 20B17AC 20ABD88 20AFECC 20AE3C4
+20B220C 20B5C6C 20B5CD8 20AB94C 20AC080 20B1C20 20ADED0 20ACA94 20ADDC4 20AF2C0 20AC1EC 20ABD40 20AE604 20AE5E4 20B1E04'''
 
 
 def compare_effect_updates(rom, native, runs=200, seed=0x020A8320):
     rng, screen, log = Random(seed), Screen(rom, 4), [0, 0, 0]
     tags = [int(tag, 16) for tag in UPDATES.split()]
-    assert len(set(tags)) == 135
+    assert len(set(tags)) == 151
     screen.stubs.clear()
 
     def sound(bank, zero, number):

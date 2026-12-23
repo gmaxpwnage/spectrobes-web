@@ -1,5 +1,5 @@
 // Draws one screen of the DS on the processor, for tests of renderer.hpp, which the app uses. Not here yet: 3D,
-// turned backgrounds and sprites, windows and mosaic, which the scenes that run so far do not use.
+// windows and mosaic, which the scenes that run so far do not use.
 #pragma once
 
 #include <algorithm>
@@ -44,6 +44,19 @@ struct Display {
                     continue;
                 }
                 const unsigned base = (c >> 2 & 15) * 0x4000, map = (c >> 8 & 31) * 0x800;
+                if (layer + (r.control & 7) >= 4) {  // a turned layer: tiles of 256 colors and a map of bytes
+                    const auto& turn = r.turns[layer - 2];
+                    const int size = 128 << (c >> 14);
+                    for (int x = 0; x < width; ++x) {
+                        int u = (turn.x + turn.xx * x + turn.xy * y) >> 8, v = (turn.y + turn.yx * x + turn.yy * y) >> 8;
+                        if (c & 0x2000) u &= size - 1, v &= size - 1;
+                        if (u < 0 || v < 0 || u >= size || v >= size) continue;
+                        const unsigned tile = tiles[(map + unsigned(v / 8 * (size / 8) + u / 8)) & 0x1FFFF];
+                        const unsigned index = tiles[(base + 64 * tile + unsigned(v % 8 * 8 + u % 8)) & 0x1FFFF];
+                        if (index) put(x, {uint8_t((c & 3) * 8 + 1 + layer), uint8_t(layer), uint16_t(color(index)), false});
+                    }
+                    continue;
+                }
                 const bool wide = c & 0x4000, tall = c & 0x8000, bytes = c & 0x80;
                 const unsigned v = (y + r.offsets[2 * layer + 1]) & (tall ? 511 : 255);
                 for (int x = 0; x < width; ++x) {
@@ -64,22 +77,34 @@ struct Display {
                 std::array<Pixel, width> line{};
                 for (unsigned i = 0; i < 128; ++i) {
                     const unsigned a0 = half(table + 8 * i), a1 = half(table + 8 * i + 2), a2 = half(table + 8 * i + 4);
-                    if (a0 & 0x300) continue;  // hidden, or turned
+                    const bool turned = a0 & 0x100, doubled = a0 & 0x200;
+                    if (doubled && !turned) continue;  // hidden
                     constexpr uint8_t widths[3][4] = {{8, 16, 32, 64}, {16, 32, 32, 64}, {8, 8, 16, 32}};
                     constexpr uint8_t heights[3][4] = {{8, 16, 32, 64}, {8, 8, 16, 32}, {16, 32, 32, 64}};
                     const unsigned shape = a0 >> 14, size = a1 >> 14, mode = a0 >> 10 & 3;
                     if (shape == 3 || mode > 1) continue;
                     const int w = widths[shape][size], h = heights[shape][size];
-                    int row = (y - int(a0 & 255)) & 255;
-                    if (row >= h) continue;
-                    if (a1 & 0x2000) row = h - 1 - row;
+                    // A turned sprite can have a frame of twice its size.
+                    const int frameW = doubled ? 2 * w : w, frameH = doubled ? 2 * h : h;
+                    const int dy = (y - int(a0 & 255)) & 255;
+                    if (dy >= frameH) continue;
+                    std::array<int, 4> matrix{};
+                    for (unsigned k = 0; turned && k < 4; ++k) matrix[k] = int16_t(half(table + 32 * (a1 >> 9 & 31) + 8 * k + 6));
                     const int left = int(a1 & 511) - (a1 & 256 ? 512 : 0);
                     const bool bytes = a0 & 0x2000, inRow = r.control >> 4 & 1;
                     const unsigned unit = bytes ? 2 : 1, first = inRow ? (a2 & 1023) << (r.control >> 20 & 3) : a2 & 1023;
-                    for (int dx = 0; dx < w; ++dx) {
+                    for (int dx = 0; dx < frameW; ++dx) {
                         const int x = left + dx;
                         if (x < 0 || x >= width) continue;
-                        const int sx = a1 & 0x1000 ? w - 1 - dx : dx;
+                        int sx = dx, row = dy;
+                        if (turned) {
+                            const int fromX = dx - frameW / 2, fromY = dy - frameH / 2;
+                            sx = ((matrix[0] * fromX + matrix[1] * fromY) >> 8) + w / 2, row = ((matrix[2] * fromX + matrix[3] * fromY) >> 8) + h / 2;
+                            if (sx < 0 || sx >= w || row < 0 || row >= h) continue;
+                        } else {
+                            if (a1 & 0x1000) sx = w - 1 - dx;
+                            if (a1 & 0x2000) row = h - 1 - dy;
+                        }
                         const unsigned tile = first + (row >> 3) * (inRow ? w / 8 * unit : 32) + (sx >> 3) * unit;
                         const unsigned at = (32 * tile + (row & 7) * 4 * unit + (sx & 7) * unit / 2) & 0x1FFFF;
                         const unsigned index = bytes ? objects[at] : objects[at] >> (sx & 1) * 4 & 15;

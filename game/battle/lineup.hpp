@@ -50,6 +50,26 @@ struct Lineup {
         return team;
     }
 
+    // The other way, for a battle that goes on after an Ultimate. The record's first 36 bytes are places in the original's memory.
+    void encode(uint8_t* record) const {
+        const auto half = [&](size_t at, unsigned v) { record[at] = uint8_t(v), record[at + 1] = uint8_t(v >> 8); };
+        const auto word = [&](size_t at, uint32_t v) { half(at, v & 0xFFFF), half(at + 2, v >> 16); };
+        half(784, formation);
+        for (unsigned i = 0; i < 4; ++i) record[788 + i] = uint8_t(stages[i]);
+        for (unsigned i = 0; i < members.size(); ++i) {
+            const auto& m = members[i];
+            const auto& d = details[i];
+            const size_t to = 112 * i;
+            half(to + 36, m.affinity), half(to + 38, d.form), std::copy(d.modifiers.begin(), d.modifiers.end(), record + to + 40);
+            half(to + 44, m.kind), half(to + 46, m.species), half(to + 48, uint16_t(m.hp)), half(to + 50, m.maxHp);
+            half(to + 52, uint16_t(m.attack)), half(to + 54, m.defense), half(to + 56, d.value56), half(to + 58, d.value58);
+            record[to + 66] = d.value66, record[to + 67] = d.value67;
+            for (unsigned j = 0; j < d.values.size(); ++j) half(to + 68 + 2 * j, d.values[j]);
+            word(to + 100, uint32_t(m.home.x)), word(to + 108, uint32_t(m.home.y)), word(to + 104, uint32_t(m.home.z));
+        }
+        std::copy(equipmentIds.begin(), equipmentIds.end(), record + 60);
+    }
+
     void apply(Scene& scene, unsigned side) const {
         auto& record = scene.records.sides[side];
         record.attackStage = stages[0];

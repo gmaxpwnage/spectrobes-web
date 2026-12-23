@@ -21,6 +21,7 @@ public:
         int x = 0, y = 0;
         Kind kind = Kind::empty;
         bool textShown = false, leaving = false, hasText = false;
+        bool moved = false;  // in the last frame
     };
     enum class State { sliding, holding, turning, finished };
     // The flight of the camera behind the names.
@@ -45,6 +46,7 @@ public:
     void update() {
         elapsed += frameTime;
         newFlight = Flight::none;
+        for (auto& row : page) row.moved = false;
         switch (state) {
         case State::sliding: slide(); break;
         case State::holding: hold(); break;
@@ -107,6 +109,7 @@ private:
     void slide() {
         for (int i = 0; i < int(page.size()) && i <= moving; ++i) {
             auto& row = page[i];
+            row.moved = true;
             if (row.kind != Kind::name && nextLine == 1) {
                 // The very first line is there at once.
                 row.x = centre;

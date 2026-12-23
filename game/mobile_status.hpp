@@ -13,7 +13,7 @@ namespace spectrobes {
 class MobileStatus {
 public:
     static constexpr int player = 0, child = 1, slots = 8; // Slot 1 is the first of the team.
-    static constexpr int selectSound = 1, closeSound = 3;
+    static constexpr int selectSound = 1, closeSound = 3, pictureFrames = 4;
 
     struct Input {
         int x = 0, y = 0;
@@ -22,25 +22,29 @@ public:
         bool shoulder = false, shoulderHeld = false; // L or R.
     };
 
-    // Whether the team has someone in each place, and which of its three gloves the player owns.
-    MobileStatus(const std::array<bool, slots - 1>& team, const std::array<bool, 3>& gear) : team(team), gear(gear) {}
+    // Whether the team has someone in each place, and which of its three gloves the player owns. `pictureLeft` is how
+    // many frames the picture of the button still has.
+    MobileStatus(const std::array<bool, slots - 1>& team, const std::array<bool, 3>& gear, int pictureLeft = pictureFrames)
+        : team(team), gear(gear), pictureLeft(pictureLeft) {}
 
     int shown() const { return slot; }
     int shownGear() const { return glove; }
     bool detailsVisible() const { return details; }
     bool modelVisible() const { return modelLoaded; }
     bool closed() const { return state == State::closed; }
+    bool decided() const { return state >= State::closing; }
+    bool leaving() const { return state == State::leaving; }
+    int blinked() const { return blinks; }
 
     template<class Host>
     void update(const Input& input, Host& host) {
         if (state == State::closing) state = State::closed;
-        if (state == State::closed) return;
         if (input.back) close(host);
         if (input.pressed && state == State::open) select(input);
         showDetails(input);
         if (slot != selected) host.sound(selectSound);
         if (state == State::leaving) blink();
-        else if (input.pressed && onBack(input)) close(host);
+        else if (state == State::open && input.pressed && onBack(input)) close(host);
         moveModel(input, host);
         if (slot != selected) {
             slot = selected;
@@ -66,8 +70,7 @@ private:
     bool details = false, armed = false;
 
     // The button at the top blinks ten times before the screen closes.
-    static constexpr int pictureFrames = 4;
-    int pictureLeft = pictureFrames, blinks = 0;
+    int pictureLeft, blinks = 0;
 
     bool occupied(int i) const { return i == player || team[unsigned(i - 1)]; }
     static bool onBack(const Input& input) { return input.x >= 200 && input.x < 256 && input.y >= 0 && input.y < 24; }

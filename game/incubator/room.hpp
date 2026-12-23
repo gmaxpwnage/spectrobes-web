@@ -96,6 +96,16 @@ public:
     bool strokes(uint8_t partner) const { return stroked && touched == partner; }
     int frames() const { return count; }
 
+    // A mineral changes the one who has eaten it (0209B784).
+    template<class Host>
+    void evolve(uint8_t who, Host& host) {
+        selected = who;
+        host.sound(evolutionSound);
+        host.express(who, chosenFeeling);
+        state = Phase::evolving;
+        count = 0;
+    }
+
     std::array<std::optional<Button>, 5> buttons;
     std::array<Mineral, 5> minerals;
 

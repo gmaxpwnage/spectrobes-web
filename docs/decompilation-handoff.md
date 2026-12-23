@@ -2,21 +2,30 @@
 
 Work in this checkout is uncommitted, including changes from the preceding sessions. Preserve it. Keep ROM data and generated binaries local. Keep comparisons offline.
 
-## Running the game in play order (state of 2026-12-22)
+## Running the game in play order (state of 2026-12-23)
 
-What works in `app/`, drawn with WebGL2 in 2D and 3D: the logos and the first save on an empty card, the title, the field with walking, conversations, doors, weather, enemies on the map and buried items, the landing on the station, and the save screen of the save points. The picture book also runs. `Engine::next()` in `app/engine.hpp` leads from one scene to the next, and `sceneOver()` in `app/play.mjs` follows it. A part that is not connected puts the player back into the room (`Engine::skip`) and the page says so.
+All scenes of the single-player game are connected in `app/`, with films and sound; "Running the recovered code" in decompilation.md lists them. `Engine::next()` in `app/engine.hpp` leads from one scene to the next, and `sceneOver()` in `app/play.mjs` follows it. A part that is not connected puts the player back (`Engine::skip`) and the page says so.
 
-What does not work yet, in play order:
+What is missing:
 
-1. The opening movie (VXDS codec, not recovered) and the title's microphone page (0209B744 makes its sprites).
-2. The conversations on the planet selection (events 152, 184, 196 and 229). `app/planet_scene.hpp` runs the screen itself: a new game opens it, and choosing a planet flies there and opens its room. A conversation it asks for counts as held at once. Not compared: state 20 and later (planet 5's moons, the flights within a planet, the late ships of flag 228 with `glowA`/`glowB`), and the sounds are empty.
-3. Battles, excavation, the lab, the start menu's screens, shops, the search for buried items and the drawing of bosses (`boss_figure.hpp`). `game/` has their rules. Field commands that need one of them throw in `app/map_dialogue.hpp`.
-4. All sound. The methods exist and are empty.
+1. Everything for two consoles: trades, one-on-one games and tournaments (overlay 7), and the Wi-Fi scene (overlay 11). `game/` has their rules and most of their pictures, but nothing carries messages between two pages.
+2. The walk of event 254 is not compared with the original.
+
+Nobody has played the story in one go yet. The events and battles were played one after another by `build/story*.py`, each from a prepared state.
 
 Notes for the next scene:
 
+- `tests/excavation_scene_reference.py` is the best pattern for a new scene of another overlay: `ExcavationMachine` turns the field's machine into one for overlay 5, `Pair` runs both sides and compares everything after each frame, and `play` turns a short script into touches and keys. The 3D commands are the quickest guide to what is missing.
+- `app/lab_screen.hpp` and `app/wake_screen.hpp` are the lab and the awakening with the naming screen, compared by `tests/lab_scene_reference.py` and `tests/awakening_scene_reference.py`. The second has the tools for a scene with a microphone, stored Spectrobes and memory that the original never clears.
+- `app/battle_screen.hpp` with `tests/battle_scene_reference.py` is the battle (overlay 4). A frame of the battle takes two frames of the display, and keys pass two buffers. The test runs nine fights, two of them to the end, and compares there what the battle leaves in the state (`kept`).
+- `app/result_screen.hpp` with `tests/result_scene_reference.py` is the scene after a victory (overlay 8). `Aftermath` writes both teams into the state for it. The place that fell last is an offset there, where the original has an address. Its scene has 3D off, so the test compares no 3D settings.
+- Stubs of a test machine stay at their address when another overlay is loaded there. `MICROPHONE` of `ExcavationMachine` made the result scene hang until it was emptied for that machine.
+- `app/team_screen.hpp` with `tests/team_scene_reference.py` is the choice of the team (overlay 8). `TeamMachine` shows how to use the awakening's machine for another overlay. A scene that the lab opens needs the lab's record at 02089BA4 (`RUNNING`, `LAB`), or the original stops in its start routine.
+- G3X_Init (0203C0E8) turns textures off, and the end of every texture transfer (0200685C, 0203D9FC, 0203AD54) turns them on again. The harness answers that transfer itself, so a scene that sets its banks before G3X_Init seems to run without textures. Look at each new scene in the browser as well: the comparison of commands cannot show this.
 - `app/backup_screen.hpp` with `tests/backup_screen_reference.py` is the shortest example of a connected 2D scene and its comparison. `app/map_screen.hpp` with `tests/map_scene_reference.py` is the one with 3D.
 - `Machine` in `tests/scene_harness.py` runs an original scene with real files. `MatrixUnit` answers the reads of the geometry engine's matrices. Without it, strips of rooms and the clipping of enemies come out wrong in the original.
+- The story battles (events 156, 176, 190, 205, 217, 222, 250, 255) were played and won in the app from the event before them; `build/story.py EVENT` does that, `build/story9.py` with an Ultimate, which event 250 needs. After a victory the next event starts, for 190 only with the flags 150 to 187 set. For 250 and 255 the test keeps the player's health up and the enemies' at one (`gameHealth`), so it shows the way on, not the balance.
+- 16 walks of events move the player (table 020D205C), in the events 96, 156, 189, 191, 204, 216, 220, 227, 249, 254, 265 and 267. All but 254 are compared. `Player::steadyWalk` removes the original's jumps; `check_steady_walks` checks it. A test of a walk must start on the ground and in the right room, or nobody moves and the comparison proves nothing.
 - The room fills both screens. The 3D is drawn for them in turn (`turn`, the counter at 020D8DF0 which the field's own blank routine 0209A36C raises; odd is the upper screen), and the other screen shows the last picture through the capture unit. `Screen::halves()` tells the renderer. Events use one view only (0209A2EC, no counting).
 - An event is first read ahead (020C10F8, `FieldCommands::inspect`), which decides whether it shows anything and whether the room gets darker. 020C007C empties the text map and its scrolling three steps after the script was loaded.
 - `Scene::placeSymbols` runs after the player stands in the room, because the enemies' distance depends on it.
@@ -27,7 +36,7 @@ Notes for the next scene:
 
 ## State
 
-- The full comparison passes: 288 of 288 tests in 500 s (`build/split_run.log`, 2026-12-22), and the ROM-free build/native.exe too. The separate excavation comparison (build/field.log) was not repeated since run 4.
+- The full comparison passes: 313 of its 314 parts in `build/runN.txt` (2026-12-22). The other one, the logos on an empty card, passes since its reference also gets the console's language (`build/runO.txt`, which repeats the excavation on the final build). So does the ROM-free build/native.exe. The separate excavation comparison (build/field.log) was not repeated since run 4.
 - The recovered code runs: `app/` shows the picture book in the browser (game/book_scene.hpp, app/engine.hpp). See "Running the recovered code" in decompilation.md. The `recovered-game` entry in .claude/launch.json serves the checkout, with a Python path of this machine.
 - tests/book_scene_reference.py runs a whole original scene in Unicorn, with real files and the resident library, and compares video memory, sprites and registers. Its class `Scene` is the way to check the next scene. It found four mistakes in the new scene code and a wrong conclusion in picture_book.hpp that the comparison by parts had missed.
 - The integrated comparison of the session before (build/integrated.log) passed and ended with the 1,500 upload bodies.
