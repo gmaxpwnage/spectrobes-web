@@ -4,11 +4,11 @@
 #include <cassert>
 #include <memory>
 
-#include "../app/display.hpp"
+#include "../game/console/display.hpp"
 #ifdef REFERENCE_TEST
 #include "../app/main.cpp"
 #else
-#include "../app/engine.hpp"
+#include "../game/engine.hpp"
 #endif
 
 namespace book_scene_test {

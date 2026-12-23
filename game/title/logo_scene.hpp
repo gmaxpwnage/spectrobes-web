@@ -4,7 +4,7 @@
 
 #include <functional>
 
-#include "../display_registers.hpp"
+#include "../graphics/display_registers.hpp"
 #include "scene.hpp"
 
 namespace spectrobes::title {

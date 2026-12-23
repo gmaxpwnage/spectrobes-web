@@ -3,7 +3,7 @@
 #include <array>
 #include <cstdint>
 
-#include "../sprite_list.hpp"
+#include "../graphics/sprite_list.hpp"
 
 // The controls on the lower screen of a battle (Seq_Battle, overlay 4, 0209708C and 020A842C to 020A98B4), the course's
 // layer before it begins, and the numbers of damage that rise from a fighter.

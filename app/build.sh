@@ -10,4 +10,4 @@ ${EMXX:-em++} -std=c++17 -O2 -fexceptions app/main.cpp -o build/app/game.mjs \
   -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=UTF8ToString,HEAPU8,HEAP32,HEAPF32
 # A new address for each build, so that the browser does not mix it with files it kept from the last one
 version=$(date +%s)
-for file in index.html play.mjs; do sed "s/?VERSION/?$version/g" "app/$file" > "build/app/$file"; done
+for file in index.html play.mjs microphone.mjs; do sed "s/?VERSION/?$version/g" "app/$file" > "build/app/$file"; done

@@ -3,7 +3,7 @@
 #include <array>
 #include <cstdint>
 
-#include "../resources.hpp"
+#include "../core/resources.hpp"
 
 namespace spectrobes::incubator {
 

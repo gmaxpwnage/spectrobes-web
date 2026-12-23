@@ -3,7 +3,7 @@
 #include <cassert>
 #include <vector>
 
-#include "../game/trade_menu.hpp"
+#include "../game/wireless/trade_menu.hpp"
 #include "link_record_bytes.hpp"
 
 namespace trade_menu_test {

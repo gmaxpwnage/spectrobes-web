@@ -1,5 +1,5 @@
 #pragma once
-#include "../game/wifi_connection.hpp"
+#include "../game/wifi/wifi_connection.hpp"
 #include <cassert>
 
 namespace wifi_test {

@@ -1,7 +1,7 @@
 #pragma once
 
 #include <cassert>
-#include "../game/planet_screen.hpp"
+#include "../game/planets/planet_screen.hpp"
 
 namespace material_fields_test {
 using spectrobes::MaterialFields;

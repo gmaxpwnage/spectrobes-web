@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../angles.hpp"
+#include "../core/angles.hpp"
 #include <array>
 
 namespace spectrobes::excavation {

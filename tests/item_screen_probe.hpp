@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../game/item_screen.hpp"
+#include "../game/items/item_screen.hpp"
 
 namespace item_screen_test {
 

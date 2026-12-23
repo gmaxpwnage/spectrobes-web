@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../angles.hpp"
-#include "../camera_builder.hpp"
+#include "../core/angles.hpp"
+#include "../graphics/camera_builder.hpp"
 #include "transition.hpp"
 #include <algorithm>
 

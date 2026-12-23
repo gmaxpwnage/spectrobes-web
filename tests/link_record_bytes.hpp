@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <cstring>
 
-#include "../game/link_record.hpp"
+#include "../game/wireless/link_record.hpp"
 
 namespace guest_room_test {
 

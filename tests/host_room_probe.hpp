@@ -3,7 +3,7 @@
 #include <cassert>
 #include <vector>
 
-#include "../game/host_room.hpp"
+#include "../game/wireless/host_room.hpp"
 #include "link_record_bytes.hpp"
 
 namespace host_room_test {

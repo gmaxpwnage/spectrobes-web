@@ -2,7 +2,7 @@
 
 #include "trade_menu_probe.hpp"
 #include "trade_scene_probe.hpp"
-#include "../game/backup_scene.hpp"
+#include "../game/save/backup_scene.hpp"
 
 namespace trade_scene_test {
 

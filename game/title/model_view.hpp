@@ -1,7 +1,7 @@
 #pragma once
 
 #include "controller.hpp"
-#include "../angles.hpp"
+#include "../core/angles.hpp"
 
 namespace spectrobes::title {
 

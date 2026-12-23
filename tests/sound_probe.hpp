@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../game/sound_archive.hpp"
-#include "../game/sound_mixer.hpp"
+#include "../game/sound/sound_archive.hpp"
+#include "../game/sound/sound_mixer.hpp"
 #include <cassert>
 #include <memory>
 

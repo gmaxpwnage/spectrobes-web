@@ -5,7 +5,7 @@
 #include <cstring>
 #include <vector>
 
-#include "../game/save_file.hpp"
+#include "../game/save/save_file.hpp"
 
 namespace save_file_test {
 struct MemoryChip {

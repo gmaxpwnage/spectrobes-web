@@ -3,7 +3,7 @@
 #include <functional>
 #include <optional>
 
-#include "../animation_track.hpp"
+#include "../graphics/animation_track.hpp"
 #include "actors.hpp"
 #include "transition.hpp"
 

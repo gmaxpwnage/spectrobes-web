@@ -4,7 +4,7 @@
 #include <cassert>
 #include <cstring>
 
-#include "../game/trade_pictures.hpp"
+#include "../game/wireless/trade_pictures.hpp"
 #include "screen_probe.hpp"
 
 namespace trade_pictures_test {

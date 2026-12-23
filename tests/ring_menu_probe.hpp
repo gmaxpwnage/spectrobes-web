@@ -2,7 +2,7 @@
 
 #include <cassert>
 
-#include "../game/collection.hpp"
+#include "../game/save/collection.hpp"
 #include "../game/incubator/ring_menu.hpp"
 
 namespace ring_menu_test {

@@ -6,7 +6,7 @@
 #include <iterator>
 #include <vector>
 
-#include "../game/tournament_return.hpp"
+#include "../game/wireless/tournament_return.hpp"
 
 namespace tournament_return_test {
 using spectrobes::Beacon;

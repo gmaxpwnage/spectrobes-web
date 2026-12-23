@@ -10,7 +10,7 @@
 #include <functional>
 #include <vector>
 
-#include "../species.hpp"
+#include "../save/species.hpp"
 #include "team_list.hpp"
 
 namespace spectrobes::team_list {

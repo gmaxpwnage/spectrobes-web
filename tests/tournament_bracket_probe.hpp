@@ -3,7 +3,7 @@
 #include <cassert>
 #include <vector>
 
-#include "../game/tournament_bracket.hpp"
+#include "../game/wireless/tournament_bracket.hpp"
 #include "link_record_bytes.hpp"
 
 namespace tournament_bracket_test {

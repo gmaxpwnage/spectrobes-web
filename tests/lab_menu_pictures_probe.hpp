@@ -4,7 +4,7 @@
 #include <cassert>
 #include <vector>
 
-#include "../game/lab_menu_pictures.hpp"
+#include "../game/lab/lab_menu_pictures.hpp"
 
 namespace lab_menu_pictures_test {
 using spectrobes::LabMenuPictures;

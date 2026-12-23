@@ -5,8 +5,8 @@
 #include <cstring>
 #include <vector>
 
-#include "../game/character_codes.hpp"
-#include "../game/storage_order.hpp"
+#include "../game/core/character_codes.hpp"
+#include "../game/save/storage_order.hpp"
 
 namespace storage_order_test {
 inline void testStorageOrder() {

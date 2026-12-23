@@ -4,8 +4,8 @@
 #include <cassert>
 #include <vector>
 
-#include "../game/alignment_puzzle.hpp"
-#include "../game/fossil_slides.hpp"
+#include "../game/story/alignment_puzzle.hpp"
+#include "../game/story/fossil_slides.hpp"
 
 namespace story_test {
 

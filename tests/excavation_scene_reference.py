@@ -3,11 +3,12 @@ beside it, with the same pen and keys. After each frame the colors, tiles, maps,
 the same, and so are the commands for the geometry engine. At the end the state of the game is the same."""
 import ctypes as c
 import math
+import random
 from struct import pack, unpack
 
 import map_scene_reference as field
 from map_scene_reference import TOUCH, FieldMachine, new_game
-from scene_harness import PEN, SAVE, TEXTURES, Compared, MatrixUnit, Machine
+from scene_harness import PEN, SAVE, TEXTURES, Compared, MatrixUnit, Machine, speak
 
 
 class Matrices(MatrixUnit):
@@ -138,7 +139,8 @@ def state_for(base, find, tools=(0, 1, 2), place=0x2200, owned=3, seen=6):
 
 class Pair:
     """An excavation in the original and in the app"""
-    def __init__(self, app, machine, state):
+    def __init__(self, app, machine, state, ear=None):
+        self.ear = ear  # random numbers for the sound, if there is a real microphone
         self.app, self.machine, self.native, self.at, self.count = app, machine, app.native, None, 0
         self.native.gameState.restype = c.c_void_p
         (c.c_uint8 * STATE).from_address(self.native.gameState())[:] = bytes(state[:STATE])
@@ -157,12 +159,15 @@ class Pair:
         assert (*turn,) == theirs, (*where, 'turn', *turn, theirs)
         assert list(space) == machine.space(), (*where, 'space', list(map(hex, space)), list(map(hex, machine.space())))
 
-    def frame(self, pen=None, keys=0, new=0, blow=False):
+    def frame(self, pen=None, keys=0, new=0, blow=False, voice=None):
         """False once the scene is over"""
         machine, before = self.machine, self.at
         pressed, released = pen is not None and before is None, pen is None and before is not None
         machine.pen(pen, before, pressed, released)
         machine.write(SOUND, (b'\xFF' if blow else b'\0') * 64)
+        if self.ear:
+            samples = speak(self.native, self.ear, voice or 0, 1)
+            machine.write(SOUND, bytes((v >> 8) + 128 for v in samples[64:]))
         x, y = pen or before or (0, 0)
         going = self.app.done(self.native.gameFrame(pressed, released, pen is not None, x, y, keys | blow << 12, new))
         machine.frame(keys, new)
@@ -171,6 +176,7 @@ class Pair:
         if going:
             self.check(self.count)
         else:
+            self.app.check_sounds(machine, 'the end')
             ours, theirs = bytes((c.c_uint8 * STATE).from_address(self.native.gameState())), machine.get(SAVE, STATE)
             wrong = [(hex(i), ours[i], theirs[i]) for i in range(STATE) if ours[i] != theirs[i] and not 0x1120 <= i < 0x1124]
             assert not wrong, ('state', wrong[:20])
@@ -203,6 +209,8 @@ def play(pair, acts):
             yield from [dict(keys=0x100)] * act[1]
         elif act[0] == 'blow':
             yield from [dict(blow=True)] * act[1] + [{}] * 6
+        elif act[0] == 'breathe':  # as a real microphone hears it, at the second gain
+            yield from [dict(voice=act[2])] * act[1] + [{}] * 6
         elif act[0] == 'hold':
             yield from [dict(pen=act[1])] * act[2] + [{}] * 6
         elif act[0] == 'circle':
@@ -260,6 +268,9 @@ PLAYS = (
     (501, (0, 7, 1), 0x2200, (CIRCLE, ('blow', 40), CIRCLE, ('blow', 3), SECOND, ('blow', 4), 10, ('blow', 90), 20, ('blow', 60), THIRD, CIRCLE,
                               ('blow', 30)), 700),
     (0x4000 | 1, (0, 1, 2), 0x2200, (('clear', 1700), 200, ACCEPT, 60), 2400),
+    # the same through a real microphone: strong enough for the crumbs, only for tool 7, and for neither
+    (501, (0, 7, 1), 0x2200, (CIRCLE, ('breathe', 40, 14000), CIRCLE, ('breathe', 40, 6000), SECOND, ('breathe', 90, 4000), 20, ('breathe', 60, 900), 20,
+                              ('breathe', 60, 1100)), 700),
 )
 
 
@@ -268,11 +279,15 @@ def compare_excavation(rom, native, part=slice(None)):
     base, frames, over = new_game(app, True), 0, 0
     for find, tools, room, acts, limit in PLAYS[part]:
         try:
-            pair = Pair(app, machine, state_for(base, find, tools, room))
+            state = state_for(base, find, tools, room)
+            ear = random.Random(5) if any(act[0] == 'breathe' for act in acts if isinstance(act, tuple)) else None
+            state[0x1594] = ear is not None
+            pair = Pair(app, machine, state, ear)
             for do in play(pair, acts):
                 if pair.count == limit or not pair.frame(**do):
                     break
         except AssertionError as problem:
             raise AssertionError(hex(find), tools, hex(room), pair.count, *problem.args) from None
         frames, over = frames + pair.count, over + (machine.left is not None)
+    native.gameEar(0)
     print(f'Excavation: {len(PLAYS[part])} finds match in {frames} frames, {over} of them until the player is back')

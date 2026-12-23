@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../microphone.hpp"
+#include "../sound/microphone.hpp"
 #include "menu_input.hpp"
 
 namespace spectrobes::title {

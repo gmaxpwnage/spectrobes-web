@@ -2,7 +2,7 @@
 
 #include <cassert>
 #include <vector>
-#include "../game/model_viewer.hpp"
+#include "../game/book/model_viewer.hpp"
 
 namespace model_viewer_test {
 using spectrobes::ModelViewer;
@@ -70,7 +70,7 @@ extern "C" void modelViewerDigits(int value, int* out) {
 }
 #endif
 
-#include "../game/model_lineup.hpp"
+#include "../game/book/model_lineup.hpp"
 
 namespace model_viewer_test {
 using spectrobes::ModelLineup;

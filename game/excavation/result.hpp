@@ -4,8 +4,8 @@
 #include <array>
 #include <cstdint>
 
-#include "../custom_part.hpp"
-#include "../find_code.hpp"
+#include "../incubator/custom_part.hpp"
+#include "../map/find_code.hpp"
 #include "../map/transition.hpp"
 #include "meters.hpp"
 #include "operations.hpp"

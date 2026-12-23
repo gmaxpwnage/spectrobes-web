@@ -144,6 +144,7 @@ class Pair:
             return True
         machine.call(self.LEAVE, machine.work, count=30000000)
         assert machine.left is not None
+        self.app.check_sounds(machine, 'the end')
         for name, ours, theirs, skip in (('state', self.native.gameState(), machine.get(SAVE, STATE), self.ADDRESSES),
                                          ('storage', self.native.gameBoxes(), machine.get(BOXES, SIZE), ())):
             mine = bytes((c.c_uint8 * len(theirs)).from_address(ours))

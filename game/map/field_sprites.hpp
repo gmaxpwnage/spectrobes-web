@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "../quaternion.hpp"
+#include "../core/quaternion.hpp"
 
 // The two sprite lists of the field's scenes (resident code, 0201A8A8 to 0201BB48). They work like the lists in
 // sprite_list.hpp, but their sprites can be scaled and mirrored. The first list shows parts of pictures that stay in

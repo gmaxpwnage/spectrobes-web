@@ -4,7 +4,7 @@
 #include <cassert>
 #include <cstring>
 
-#include "../game/new_game.hpp"
+#include "../game/save/new_game.hpp"
 
 namespace new_game_test {
 using namespace spectrobes;

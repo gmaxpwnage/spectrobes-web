@@ -3,7 +3,7 @@
 #include <cassert>
 #include <vector>
 
-#include "../game/card.hpp"
+#include "../game/lab/card.hpp"
 #include "collection_probe.hpp"
 
 namespace card_test {

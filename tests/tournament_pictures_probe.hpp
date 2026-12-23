@@ -4,7 +4,7 @@
 #include <cassert>
 #include <cstring>
 
-#include "../game/tournament_pictures.hpp"
+#include "../game/wireless/tournament_pictures.hpp"
 #include "screen_probe.hpp"
 
 namespace tournament_pictures_test {

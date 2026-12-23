@@ -26,6 +26,8 @@ struct Host {
     void complete(unsigned) {}
     void fade(int,int) {}
     void effect(unsigned) {}
+    void voice(unsigned) {}
+    void quiet(unsigned) {}
     void stopEffect(unsigned,unsigned) {}
     int playing(int) { return -1; }
     void stop(int) {}

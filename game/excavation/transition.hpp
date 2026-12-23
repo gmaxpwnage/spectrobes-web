@@ -1,7 +1,7 @@
 #pragma once
 
 #include "scenes.hpp"
-#include "../brightness.hpp"
+#include "../graphics/brightness.hpp"
 
 namespace spectrobes::excavation {
 

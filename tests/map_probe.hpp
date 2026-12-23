@@ -2,7 +2,7 @@
 
 #include "../game/map/scene.hpp"
 #include "../game/map/camera.hpp"
-#include "../game/movie.hpp"
+#include "../game/story/movie.hpp"
 #include <cassert>
 
 namespace map_test {

@@ -6,9 +6,9 @@
 #include <optional>
 #include <vector>
 
-#include "../find_code.hpp"
+#include "find_code.hpp"
 #include "encounter.hpp"
-#include "../camera.hpp"
+#include "../graphics/camera.hpp"
 #include "transition.hpp"
 
 // The partner's search on the map: a ring spreads around the player and marks

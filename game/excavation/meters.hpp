@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../random.hpp"
+#include "../core/random.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>

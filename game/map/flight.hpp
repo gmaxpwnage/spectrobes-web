@@ -1,7 +1,7 @@
 #pragma once
 
 #include "transition.hpp"
-#include "../geometry.hpp"
+#include "../core/geometry.hpp"
 
 namespace spectrobes::map {
 

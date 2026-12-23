@@ -1,7 +1,7 @@
 #pragma once
 
 #include "actor.hpp"
-#include "../animation_track.hpp"
+#include "../graphics/animation_track.hpp"
 #include <cstddef>
 
 namespace spectrobes::battle {

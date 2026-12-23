@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../scene_manager.hpp"
+#include "../core/scene_manager.hpp"
 #include <iterator>
 
 namespace spectrobes::excavation {

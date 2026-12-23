@@ -5,7 +5,7 @@
 #include <cstring>
 #include <memory>
 
-#include "../game/model_scene.hpp"
+#include "../game/graphics/model_scene.hpp"
 
 namespace model_scene_test {
 using namespace spectrobes::model_scene;

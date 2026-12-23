@@ -5,7 +5,7 @@
 #include <cassert>
 #include <vector>
 
-#include "../game/cube_list.hpp"
+#include "../game/lab/cube_list.hpp"
 
 namespace cube_list_test {
 

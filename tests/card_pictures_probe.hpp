@@ -4,7 +4,7 @@
 #include <cassert>
 #include <cstring>
 
-#include "../game/card_pictures.hpp"
+#include "../game/lab/card_pictures.hpp"
 
 namespace card_pictures_test {
 using namespace spectrobes;

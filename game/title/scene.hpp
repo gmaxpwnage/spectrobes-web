@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../brightness.hpp"
-#include "../scene_manager.hpp"
+#include "../graphics/brightness.hpp"
+#include "../core/scene_manager.hpp"
 #include "controller.hpp"
 #include "backup.hpp"
 #include "intro.hpp"

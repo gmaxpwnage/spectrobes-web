@@ -7,7 +7,7 @@
 #include <optional>
 #include <vector>
 
-#include "../geometry.hpp"
+#include "../core/geometry.hpp"
 #include "rolling_floor.hpp"
 
 namespace spectrobes::map {

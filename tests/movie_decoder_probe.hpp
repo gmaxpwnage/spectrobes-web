@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../game/movie_decoder.hpp"
+#include "../game/story/movie_decoder.hpp"
 #include <cstdio>
 #include <memory>
 

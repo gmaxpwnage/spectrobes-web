@@ -4,7 +4,7 @@
 #include <optional>
 #include <vector>
 
-#include "../game/tournament_link.hpp"
+#include "../game/wireless/tournament_link.hpp"
 #include "link_record_bytes.hpp"
 
 namespace tournament_link_test {

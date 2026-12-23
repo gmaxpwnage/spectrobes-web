@@ -1,8 +1,8 @@
 #pragma once
 
-#include "../brightness.hpp"
-#include "../input.hpp"
-#include "../scene_manager.hpp"
+#include "../graphics/brightness.hpp"
+#include "../core/input.hpp"
+#include "../core/scene_manager.hpp"
 #include "actions.hpp"
 #include "camera.hpp"
 #include "turns.hpp"

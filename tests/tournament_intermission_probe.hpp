@@ -3,7 +3,7 @@
 #include <cassert>
 #include <vector>
 #include "link_record_bytes.hpp"
-#include "../game/tournament_intermission.hpp"
+#include "../game/wireless/tournament_intermission.hpp"
 
 namespace intermission_test {
 using Screen = spectrobes::TournamentIntermission;

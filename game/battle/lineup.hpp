@@ -2,7 +2,7 @@
 
 #include "scene.hpp"
 #include "unit_script.hpp"
-#include "../resources.hpp"
+#include "../core/resources.hpp"
 #include <optional>
 
 namespace spectrobes::battle {

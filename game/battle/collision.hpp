@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../geometry.hpp"
+#include "../core/geometry.hpp"
 #include <algorithm>
 #include <cmath>
 #include <vector>

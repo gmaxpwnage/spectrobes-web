@@ -140,6 +140,7 @@ def compare_lab_scene(rom, native, frames=1500, part=slice(None)):
             assert bytes((c.c_uint8 * 0x10000).from_address(native.gameChip())) == scene.chip.data, (name, frame, 'chip')
             assert running == (not scene.left), (name, frame, running, scene.left)
             if not running:
+                app.check_sounds(scene, 'the end')
                 mine, theirs = bytes((c.c_uint8 * 0x1C6C).from_address(native.gameState())), scene.read(SAVE, 0x1C6C)
                 wrong = [hex(i) for i in range(0x1C60) if mine[i] != theirs[i] and not BOXES <= i < STORED]
                 assert not wrong, (name, 'state', wrong)

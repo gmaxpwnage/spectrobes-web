@@ -1,9 +1,9 @@
 #pragma once
 
-#include "../collection.hpp"
-#include "../custom_part.hpp"
+#include "../save/collection.hpp"
+#include "../incubator/custom_part.hpp"
 #include "../map/transition.hpp"
-#include "../resources.hpp"
+#include "../core/resources.hpp"
 
 // How a fossil becomes a Spectrobe in the storage (ASUE, ARM9 overlay 5).
 namespace spectrobes::excavation {

@@ -4,7 +4,7 @@
 #include <cassert>
 
 #include "../game/battle/score_sprites.hpp"
-#include "../game/viewer_tiles.hpp"
+#include "../game/book/viewer_tiles.hpp"
 #include "screen_probe.hpp"
 
 namespace score_sprites_test {

@@ -3,7 +3,7 @@
 #include <cassert>
 #include <vector>
 
-#include "../game/lab_menu.hpp"
+#include "../game/lab/lab_menu.hpp"
 
 namespace lab_menu_test {
 

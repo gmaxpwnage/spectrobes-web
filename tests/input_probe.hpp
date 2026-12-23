@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../game/input.hpp"
+#include "../game/core/input.hpp"
 
 #ifdef REFERENCE_TEST
 extern "C" void inputTrace(const uint16_t* trace, unsigned frames, uint16_t* out) {

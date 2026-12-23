@@ -4,7 +4,7 @@
 #include <cassert>
 #include <vector>
 
-#include "../game/staff_roll.hpp"
+#include "../game/story/staff_roll.hpp"
 
 namespace staff_test {
 

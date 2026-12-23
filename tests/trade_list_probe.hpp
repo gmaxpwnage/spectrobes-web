@@ -2,7 +2,7 @@
 
 #include <cassert>
 #include <cstring>
-#include "../game/trade_list.hpp"
+#include "../game/wireless/trade_list.hpp"
 
 namespace trade_list_test {
 using List = spectrobes::TradeList;

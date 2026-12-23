@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../geometry.hpp"
-#include "../resources.hpp"
+#include "../core/geometry.hpp"
+#include "../core/resources.hpp"
 #include <algorithm>
 #include <vector>
 

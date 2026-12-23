@@ -10,7 +10,7 @@
 #include "boss_figure.hpp"
 #include "flight.hpp"
 #include <functional>
-#include "../object_list.hpp"
+#include "../core/object_list.hpp"
 
 namespace spectrobes::map {
 

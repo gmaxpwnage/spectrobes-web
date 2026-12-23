@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../orbit.hpp"
+#include "../graphics/orbit.hpp"
 
 namespace spectrobes::battle {
 

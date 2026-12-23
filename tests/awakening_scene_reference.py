@@ -2,6 +2,7 @@
 beside it, with the same pen, keys and voice. After each frame both screens, the 3D settings and its commands are the same,
 and at the end the state of the game too."""
 import ctypes as c
+import random
 from struct import iter_unpack, pack, unpack, unpack_from
 
 from unicorn import UC_HOOK_CODE
@@ -10,7 +11,7 @@ from unicorn.arm_const import UC_ARM_REG_R1, UC_ARM_REG_R4
 import map_scene_reference as field
 from excavation_scene_reference import STATE, ExcavationMachine
 from map_scene_reference import new_game
-from scene_harness import SAVE, TEXTURES, Compared
+from scene_harness import SAVE, TEXTURES, Compared, speak
 
 START, FRAME = 0x020A231C, 0x020A1CE4
 SAMPLES = 0x020BC840  # 128 samples of the microphone
@@ -109,7 +110,8 @@ def state_for(base, fossils, both=False, successes=0):
 
 class Pair:
     """An awakening in the original and in the app"""
-    def __init__(self, app, machine, state, boxes=EMPTY):
+    def __init__(self, app, machine, state, boxes=EMPTY, ear=None):
+        self.ear = ear  # random numbers for the voice, if there is a real microphone
         self.app, self.machine, self.native = app, machine, app.native
         self.at, self.count, self.loudness = None, 0, 0
         self.native.gameState.restype = self.native.gameBoxes.restype = c.c_void_p
@@ -129,13 +131,15 @@ class Pair:
         self.native.gameSpace(space)
         assert list(space) == machine.space(), (*where, 'space', list(map(hex, space)), list(map(hex, machine.space())))
 
-    def frame(self, pen=None, keys=0, new=0, blow=False):
+    def frame(self, pen=None, keys=0, new=0, blow=False, voice=None):
         """False once the scene is over"""
         machine, before = self.machine, self.at
         pressed, released = pen is not None and before is None, pen is None and before is not None
         machine.pen(pen, before, pressed, released)
         self.loudness = min(max(self.loudness + (96 if blow else -160), 0), 5119)
         machine.write(SAMPLES, pack('<h', self.loudness and 1024 + self.loudness) * 128)
+        if self.ear:
+            machine.write(SAMPLES, pack('<128h', *speak(self.native, self.ear, voice or 0, 1)))
         x, y = pen or before or (0, 0)
         going = self.app.done(self.native.gameFrame(pressed, released, pen is not None, x, y, keys | blow << 12, new))
         machine.frame(keys, new)
@@ -144,6 +148,7 @@ class Pair:
         if going:
             self.check(self.count)
         else:
+            self.app.check_sounds(machine, 'the end')
             ours, theirs = bytes((c.c_uint8 * STATE).from_address(self.native.gameState())), machine.get(SAVE, STATE)
             wrong = [(hex(i), ours[i], theirs[i]) for i in range(STATE) if ours[i] != theirs[i] and not 0x1120 <= i < 0x1124]
             assert not wrong, ('state', wrong[:20])
@@ -206,6 +211,8 @@ def play(acts, machine):
         elif act[0] == 'call':
             for _ in range(act[1]):
                 yield dict(blow=machine.half(machine.work + LEVEL) // 12 < act[2])
+        elif act[0] == 'speak':  # as a real microphone hears it, at the second gain
+            yield from [dict(voice=act[2])] * act[1]
         elif act[0] == 'drag':
             (x, y), (u, v) = act[1:]
             yield from [dict(pen=(x + (u - x) * i // 12, y + (v - y) * i // 12)) for i in range(13)] + [{}]
@@ -233,6 +240,7 @@ PLAYS = {
     'no fossils': ({}, False, 0, [100, ('drag', (128, 120), (128, 60)), 30, RIGHT, 40, BACK, 90]),
     'the storage is full': (SOME, False, 0, [70, RIGHT, 40, EXIT, 90], bytes(64 * 256)),
     'not yet': (SOME, None, 0, [50, BACK, 60, BACK, 90]),
+    'with a real voice': (SOME, False, 0, [45, *WAKE, 90, TALK, ('speak', 30, 1800), ('speak', 30, 900), 20, ('speak', 20, 9000), ('speak', 160, 1300), 60]),
 }
 
 
@@ -242,10 +250,14 @@ def compare_awakening_scene(rom, native, part=slice(None)):
     for name, (fossils, both, successes, acts, *boxes) in list(PLAYS.items())[part]:
         pair = None
         try:
-            pair = Pair(app, machine, state_for(base, fossils, both, successes), *boxes)
+            state = state_for(base, fossils, both, successes)
+            ear = random.Random(5) if name == 'with a real voice' else None
+            state[0x1594] = ear is not None
+            pair = Pair(app, machine, state, *boxes, ear=ear)
             for do in play(acts, machine):
                 if not pair.frame(**do):
                     break
         except AssertionError as problem:
             raise AssertionError(name, pair and pair.count, *problem.args) from None
         print(f'  {name}: {pair.count} frames match, step {machine.step}', 'and out' * (machine.left is not None), flush=True)
+    native.gameEar(0)

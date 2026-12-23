@@ -6,7 +6,7 @@
 #include <optional>
 #include <utility>
 
-#include "../collection.hpp"
+#include "../save/collection.hpp"
 
 // The choice of the Spectrobes that the player takes along (ASUE, ARM9 overlay
 // 8, scene 02096AA8). The stored Spectrobes are listed on two pages, one for

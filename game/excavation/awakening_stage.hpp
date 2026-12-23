@@ -5,7 +5,7 @@
 #include <optional>
 #include <vector>
 
-#include "../animation_track.hpp"
+#include "../graphics/animation_track.hpp"
 #include "awakening_models.hpp"
 
 // The models on the awakening stage, from the chosen fossil to the Spectrobe.

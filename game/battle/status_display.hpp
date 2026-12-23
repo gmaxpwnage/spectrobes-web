@@ -4,8 +4,8 @@
 #include <array>
 #include <cstdint>
 
-#include "../sprite_list.hpp"
-#include "../tile_list.hpp"
+#include "../graphics/sprite_list.hpp"
+#include "../graphics/tile_list.hpp"
 
 // The status display of a battle (Seq_Battle, overlay 4, 020987D8 to 0209A768): for each of the six fighters an icon, its
 // name, a bar and the number of its health, for each side the leader's name, the elements of the equipment and the

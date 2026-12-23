@@ -42,6 +42,8 @@ struct EventHost : message_test::Host {
         audio = audio * 31 + id * 65537 + a * 257 + b;
     }
     void effect(unsigned id) { markAudio(1, id, 0); }
+    void voice(unsigned id) { effect(id); }
+    void quiet(unsigned id) { stopEffect(id, 0); }
     void stopEffect(unsigned id, unsigned duration) { markAudio(2, id, duration); }
     void fade(int channel, int duration) { markAudio(3, channel, duration); }
     void stop(int channel) { markAudio(4, channel, 0); }

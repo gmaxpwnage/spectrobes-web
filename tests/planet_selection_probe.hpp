@@ -2,7 +2,7 @@
 
 #include <array>
 #include <cassert>
-#include "../game/planet_selection.hpp"
+#include "../game/planets/planet_selection.hpp"
 
 namespace planet_selection_test {
 namespace ps = spectrobes::planet_selection;

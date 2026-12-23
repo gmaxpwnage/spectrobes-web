@@ -1,5 +1,5 @@
 #include "../game/excavation/excavation.hpp"
-#include "../game/camera.hpp"
+#include "../game/graphics/camera.hpp"
 #include <cstring>
 #include <cassert>
 

@@ -5,7 +5,7 @@
 #include <cstring>
 #include <string>
 #include <vector>
-#include "../game/web_upload.hpp"
+#include "../game/wifi/web_upload.hpp"
 
 namespace web_upload_test {
 using spectrobes::Bytes;

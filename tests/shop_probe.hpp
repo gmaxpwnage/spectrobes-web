@@ -2,8 +2,8 @@
 
 #include <cassert>
 
-#include "../game/money_counter.hpp"
-#include "../game/shop.hpp"
+#include "../game/shop/money_counter.hpp"
+#include "../game/shop/shop.hpp"
 
 namespace shop_test {
 

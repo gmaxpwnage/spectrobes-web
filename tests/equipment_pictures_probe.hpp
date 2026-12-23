@@ -4,7 +4,7 @@
 #include <cassert>
 #include <cstring>
 
-#include "../game/equipment_pictures.hpp"
+#include "../game/items/equipment_pictures.hpp"
 #include "screen_probe.hpp"
 
 namespace equipment_pictures_test {

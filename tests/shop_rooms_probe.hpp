@@ -5,7 +5,7 @@
 #include <cstring>
 
 #include "../game/incubator/ring_pictures.hpp"
-#include "../game/shop_rooms.hpp"
+#include "../game/shop/shop_rooms.hpp"
 
 namespace shop_rooms_test {
 using spectrobes::shops::Rooms;

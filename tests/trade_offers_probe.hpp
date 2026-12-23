@@ -3,7 +3,7 @@
 #include <cassert>
 #include <vector>
 #include "collection_probe.hpp"
-#include "../game/trade_offers.hpp"
+#include "../game/wireless/trade_offers.hpp"
 
 namespace trade_offers_test {
 using Offers = spectrobes::TradeOffers;

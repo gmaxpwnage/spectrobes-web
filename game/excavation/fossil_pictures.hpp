@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "../mobile_pictures.hpp"
+#include "../mobile/mobile_pictures.hpp"
 #include "fossil_carousel.hpp"
 
 namespace spectrobes::excavation {

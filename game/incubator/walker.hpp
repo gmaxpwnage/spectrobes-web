@@ -5,9 +5,9 @@
 #include <cstdlib>
 #include <optional>
 
-#include "../angles.hpp"
-#include "../geometry.hpp"
-#include "../random.hpp"
+#include "../core/angles.hpp"
+#include "../core/geometry.hpp"
+#include "../core/random.hpp"
 
 // How the two Spectrobes of a chamber walk about, look for minerals and show
 // their feelings (ASUE, ARM9 overlay 2, 0209A4A8). Lengths are in 1/4096.

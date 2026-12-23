@@ -18,7 +18,7 @@ half = lambda v: c.c_int16(v & 0xFFFF).value
 
 def callbacks():
     """The addresses that wifi_scene.hpp has in its tables and cases."""
-    source = (Path(__file__).parent.parent / 'game/wifi_scene.hpp').read_text(encoding='utf8')
+    source = (Path(__file__).parent.parent / 'game/wifi/wifi_scene.hpp').read_text(encoding='utf8')
     found = re.findall(r'(?:\{|case )0x(020[9A][0-9A-F]{4})(?=[,:])', source)
     return sorted({int(a, 16) for a in found})
 

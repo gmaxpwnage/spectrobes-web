@@ -1,5 +1,5 @@
-#include "../game/camera.hpp"
-#include "../game/camera_builder.hpp"
+#include "../game/graphics/camera.hpp"
+#include "../game/graphics/camera_builder.hpp"
 #include "../game/excavation/transition.hpp"
 #include "../game/excavation/scene_update.hpp"
 #include "../game/excavation/awakening.hpp"

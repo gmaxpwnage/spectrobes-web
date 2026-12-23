@@ -1,7 +1,7 @@
 #pragma once
 
 #include "triggers.hpp"
-#include "../resources.hpp"
+#include "../core/resources.hpp"
 #include <array>
 #include <optional>
 

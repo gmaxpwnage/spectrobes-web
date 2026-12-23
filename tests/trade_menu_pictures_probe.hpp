@@ -2,11 +2,11 @@
 
 #include <cassert>
 #include <cstring>
-#include "../game/trade_menu_pictures.hpp"
-#include "../game/duel_setup_pictures.hpp"
-#include "../game/host_list_pictures.hpp"
-#include "../game/waiting_room_pictures.hpp"
-#include "../game/rules_room_pictures.hpp"
+#include "../game/wireless/trade_menu_pictures.hpp"
+#include "../game/wireless/duel_setup_pictures.hpp"
+#include "../game/wireless/host_list_pictures.hpp"
+#include "../game/wireless/waiting_room_pictures.hpp"
+#include "../game/wireless/rules_room_pictures.hpp"
 
 namespace trade_menu_pictures_test {
 using Menu = spectrobes::TradeMenuPictures;

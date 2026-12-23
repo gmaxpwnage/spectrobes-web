@@ -2,7 +2,7 @@
 
 #include "../game/excavation/scratch.hpp"
 #include "../game/excavation/tools.hpp"
-#include "../game/camera.hpp"
+#include "../game/graphics/camera.hpp"
 #include <cassert>
 #include <cstring>
 #include <memory>

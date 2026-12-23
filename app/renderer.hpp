@@ -13,9 +13,9 @@
 #include <string>
 #include <vector>
 
-#include "../game/display_registers.hpp"
-#include "geometry_engine.hpp"
-#include "memory.hpp"
+#include "../game/graphics/display_registers.hpp"
+#include "../game/console/geometry_engine.hpp"
+#include "../game/console/memory.hpp"
 
 namespace app {
 
@@ -727,7 +727,7 @@ vec3 picture(bool with3d, vec4 c, float covered) {
             continue;
         }
         uint c = layers[layer], base = ((c >> 2 & 15u) + (control >> 24 & 7u) * 4u) * 0x4000u, map = (c >> 8 & 31u) * 0x800u + (control >> 27 & 7u) * 0x10000u;
-        if (layer + (control & 7u) >= 4u) {  // a turned layer: tiles of 256 colors and a map of bytes
+        if (layer + (control & 7u) >= 4u && (control & 7u) != 3u) {  // a turned layer: tiles of 256 colors and a map of bytes
             // The canvas has more pixels than the console, so the picture turns in finer steps.
             vec2 p = smooth_ ? vec2(gl_FragCoord.x, 192.0 * place.y - (gl_FragCoord.y - place.x)) / place.y - 0.5 : vec2(px, py);
             vec4 by = vec4(turn[layer - 2u]);

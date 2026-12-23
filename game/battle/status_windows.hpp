@@ -1,8 +1,8 @@
 #pragma once
 
 #include "page_sprites.hpp"
-#include "../species.hpp"
-#include "../sprite_list.hpp"
+#include "../save/species.hpp"
+#include "../graphics/sprite_list.hpp"
 
 namespace spectrobes::team_list {
 

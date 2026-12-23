@@ -2,7 +2,7 @@
 
 #include <cassert>
 #include <vector>
-#include "../game/credits_models.hpp"
+#include "../game/story/credits_models.hpp"
 
 namespace credits_models_test {
 using namespace spectrobes::credits;

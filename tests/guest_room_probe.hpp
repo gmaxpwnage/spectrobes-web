@@ -4,7 +4,7 @@
 #include <cstring>
 #include <vector>
 
-#include "../game/guest_room.hpp"
+#include "../game/wireless/guest_room.hpp"
 #include "link_record_bytes.hpp"
 
 namespace guest_room_test {

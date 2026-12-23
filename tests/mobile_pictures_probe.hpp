@@ -3,7 +3,7 @@
 
 #include <cassert>
 
-#include "../game/mobile_pictures.hpp"
+#include "../game/mobile/mobile_pictures.hpp"
 
 namespace mobile_pictures_test {
 using spectrobes::MobilePictures;

@@ -1,7 +1,7 @@
 #pragma once
 
 #include <cassert>
-#include "../game/font.hpp"
+#include "../game/graphics/font.hpp"
 
 namespace font_test {
 using spectrobes::font::Renderer;

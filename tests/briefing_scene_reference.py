@@ -43,6 +43,7 @@ def compare_briefing_scene(rom, native, most=400):
                     break
                 check_display(app, machine, name, frame, space=False)
             assert machine.left == 0x02074E48, (name, machine.left)
+            app.check_sounds(machine, 'the end')
             ours, theirs = bytes((c.c_uint8 * STATE).from_address(native.gameState())), machine.get(SAVE, STATE)
             wrong = [hex(i) for i in range(0x1C64) if ours[i] != theirs[i] and not 0x1120 <= i < 0x1124]
             assert not wrong, (name, 'state', wrong[:20])

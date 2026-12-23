@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-#include "../screen_host.hpp"
+#include "../console/screen_host.hpp"
 
 namespace spectrobes::battle {
 

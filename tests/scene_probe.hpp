@@ -16,8 +16,8 @@ namespace scene_test {
 using namespace spectrobes;
 
 struct MapHost {
-    int event = 0, volume = 0;
-    void setVolume(int, int v) { volume = v; }
+    int event = 0, stopped = 0;
+    void stopSound(int v) { stopped = v; }
     int entryEvent() { return event; }
 };
 
@@ -288,7 +288,7 @@ extern "C" void mapTask(int* p) {
         t.pendingEvent, field.scripted, t.ready, t.fieldActive, show, t.savedMusic,
         transition.pendingMusic, transition.musicDelay, int(transition.delay),
         save.location.scene, save.location.previous, save.encounter.origin,
-        started == 0xffff ? -1 : int(started), host.volume};
+        started == 0xffff ? -1 : int(started), host.stopped};
     for (auto v : result) *p++ = v;
 }
 

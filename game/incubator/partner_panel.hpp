@@ -8,7 +8,7 @@
 #include <optional>
 #include <vector>
 
-#include "../species.hpp"
+#include "../save/species.hpp"
 
 namespace spectrobes::incubator {
 

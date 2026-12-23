@@ -6,7 +6,7 @@
 #include <iterator>
 #include <vector>
 
-#include "../game/duel_result.hpp"
+#include "../game/wireless/duel_result.hpp"
 #include "screen_probe.hpp"
 
 namespace duel_result_test {

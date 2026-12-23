@@ -163,13 +163,19 @@ class Machine(Screen):
         }
 
     def install(self, stubs=()):
-        """Whatever a scene says about them, the requests for sounds are always noted, as game/sound_library.hpp does."""
+        """Whatever a scene says about them, the requests for sounds are always noted, as game/sound/sound_library.hpp does."""
         self.stubs.update(stubs)
+        self.songs, self.native = {}, None
+        def song_of(handle):  # what plays is up to the library, which goes on beside the machine
+            return self.songs.get(handle, self.native.gameSong(handle) if self.native else -1)
         def hear(*request):
+            if request[0] in (2, 3):
+                self.songs[request[1]] = request[2] if request[0] == 2 else -1
             self.asked.append((*request, 0, 0, 0)[:4]), self.heard.append(self.asked[-1]), self.heard_at.append(hex(self.arm.reg_read(UC_ARM_REG_LR)))
         sign = lambda v: c.c_int32(v).value
         super().install({
             0x0202752C: lambda handle, bank, number: hear(1, handle, bank, sign(number)) or 1,
+            0x020274F8: song_of,
             0x020275C8: lambda handle, song: hear(2, handle, sign(song)),
             0x02027584: lambda handle: hear(3, handle, 1), 0x02027544: lambda handle, frames: hear(3, handle, frames),
             0x0202751C: lambda bank, number: hear(4, bank, number), 0x02027510: lambda bank, number, frames: hear(4, bank, number, frames),
@@ -252,7 +258,7 @@ class Machine(Screen):
         self.write(0x02089AF4, pack('<I', SAVE))
         self.write(SAVE + 0x1C64, pack('<2I', PATHS, 0x0205F8B8))
         self.heap, self.left = WORK, None
-        self.heard, self.heard_at, self.asked = [], [], []
+        self.heard, self.heard_at, self.asked, self.songs, self.native = [], [], [], {}, None
         self.queue.clear()
         self.put(TEXTURES, bytes(0xA4000))
         self.commands = MatrixUnit()
@@ -316,6 +322,14 @@ class Chip:
         self.now = 0
 
 
+def speak(native, rng, loudness, gain):
+    """Gives the app 128 samples of a real microphone, and returns what the console's amplifier makes of them."""
+    native.gameEar.restype = c.POINTER(c.c_int16 * 128)
+    heard = [rng.randint(-loudness, loudness) for _ in range(128)]
+    native.gameEar(1).contents[:] = heard
+    return [max(-32768, min(32767, v << gain)) for v in heard]
+
+
 class Compared:
     """The app beside a Machine."""
 
@@ -353,14 +367,15 @@ class Compared:
         count = self.done(self.native.gameAsked(self.asked, len(self.asked)))
         mine = [tuple(self.asked[4 * i:4 * i + 4]) for i in range(count)]
         theirs, places = scene.heard, scene.heard_at
-        scene.heard, scene.heard_at = [], []
+        scene.heard, scene.heard_at, scene.songs, scene.native = [], [], {}, self.native
         if mine != theirs:
             if os.environ.get('SOUNDS') == 'list':
                 return print('SOUNDS', where, mine, [*zip(theirs, places)])
             raise AssertionError((*where, 'sounds', mine, [*zip(theirs, places)]))
 
     def check_commands(self, scene, *where):
-        """The geometry engine got the same commands since the last call."""
+        """The geometry engine got the same commands since the last call, and the speakers the same requests."""
+        self.check_sounds(scene, *where)
         size = self.native.gameCommands(self.sent, len(self.sent))
         assert size <= len(self.sent), size
         mine = list(self.sent[:size])

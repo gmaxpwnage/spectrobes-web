@@ -157,6 +157,7 @@ from course_scene_reference import compare_course_scene
 from puzzle_scene_reference import compare_puzzle_scene
 from credits_scene_reference import compare_credits_scene
 from slides_scene_reference import compare_slides_scene
+from left_sounds_test import check_left_sounds
 from excavation_scene_reference import compare_excavation
 from lab_scene_reference import compare_lab_scene
 from awakening_scene_reference import compare_awakening_scene
@@ -698,6 +699,7 @@ compare_excavation(rom, native, part=slice(11, 12))
 compare_excavation(rom, native, part=slice(12, 13))
 compare_excavation(rom, native, part=slice(13, 14))
 compare_excavation(rom, native, part=slice(14, 15))
+compare_excavation(rom, native, part=slice(15, 16))
 compare_lab_scene(rom, native, part=slice(0, 4))
 compare_lab_scene(rom, native, part=slice(4, 8))
 compare_lab_scene(rom, native, part=slice(8, 13))
@@ -797,6 +799,7 @@ compare_puzzle_scene(rom, native, part=slice(0, 1))
 compare_puzzle_scene(rom, native, part=slice(1, 2))
 compare_puzzle_scene(rom, native, part=slice(2, 4))
 compare_slides_scene(rom, native)
+check_left_sounds(rom, native)
 compare_credits_scene(rom, native)
 compare_awakening_scene(rom, native, part=slice(0, 2))
 compare_awakening_scene(rom, native, part=slice(2, 3))
@@ -804,6 +807,7 @@ compare_awakening_scene(rom, native, part=slice(3, 4))
 compare_awakening_scene(rom, native, part=slice(4, 5))
 compare_awakening_scene(rom, native, part=slice(5, 6))
 compare_awakening_scene(rom, native, part=slice(6, 10))
+compare_awakening_scene(rom, native, part=slice(10, 11))
 compare_team_scene(rom, native)
 compare_field_random_numbers(rom, native)
 compare_field_search(rom, native, part=slice(0, 7))

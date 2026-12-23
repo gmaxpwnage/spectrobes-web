@@ -4,7 +4,7 @@
 #include <cassert>
 #include <vector>
 
-#include "../game/credits_pictures.hpp"
+#include "../game/story/credits_pictures.hpp"
 
 namespace credits_pictures_test {
 using namespace spectrobes::credits;

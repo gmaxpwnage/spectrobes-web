@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <optional>
 
-#include "../geometry.hpp"
+#include "../core/geometry.hpp"
 #include "chamber.hpp"
 
 // The room of a chamber, from which the player reaches everything else (ASUE,

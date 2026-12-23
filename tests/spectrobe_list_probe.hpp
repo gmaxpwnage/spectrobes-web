@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../game/spectrobe_list.hpp"
+#include "../game/storage/spectrobe_list.hpp"
 
 namespace spectrobe_list_test {
 

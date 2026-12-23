@@ -4,7 +4,7 @@
 #include <cassert>
 #include <vector>
 
-#include "../game/card_scene.hpp"
+#include "../game/lab/card_scene.hpp"
 
 namespace card_scene_test {
 

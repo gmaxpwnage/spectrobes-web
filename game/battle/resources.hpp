@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../resources.hpp"
-#include "../species.hpp"
+#include "../core/resources.hpp"
+#include "../save/species.hpp"
 #include "scene.hpp"
 #include "script.hpp"
 

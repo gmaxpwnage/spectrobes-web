@@ -1,13 +1,9 @@
 // Runs the recovered scenes: 60 frames a second, the pen on the lower screen, and the keys.
 import createGame from './game.mjs?VERSION';
+import { setUpMicrophone } from './microphone.mjs?VERSION';
 
 const $ = id => document.getElementById(id);
 const say = text => { $('status').textContent = text; };
-const collections = {
-  full: [[0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF], 127],
-  some: [[0x5A6C33A5, 0x96A5C35A, 0xA53C695A], 0b0101001],
-  none: [[0, 0, 0], 0],
-};
 const frameTime = 1000 / 59.8261;
 const canvas = $('screens');
 const gap = 90;  // as far apart as on the console, see the hinge in index.html
@@ -26,13 +22,6 @@ function check(result) {
     say(problem());
   }
   return result;
-}
-
-function openBook(place = [0, 0, 0, 0]) {
-  const [seen, owned] = collections[$('collection').value];
-  input.events.length = 0, input.touching = false;
-  running = check(game._gameOpenBook(...seen, owned, ...place)) > 0;
-  due = performance.now();
 }
 
 // The sound: the page asks for as many samples as each frame of the game has, and a worklet plays them.
@@ -78,14 +67,23 @@ function hear() {
   if (count) speaker.postMessage(game.HEAPF32.slice(at, at + count));
 }
 
+const microphone = setUpMicrophone({ button: $('mic'), meter: $('heard'), sensitivity: $('sensitivity'), say: text => { $('micStatus').textContent = text; } });
+try { $('sensitivity').value = localStorage.getItem('spectrobes sensitivity') ?? 1; } catch { /* the usual one then */ }
+$('sensitivity').addEventListener('input', () => {
+  try { localStorage.setItem('spectrobes sensitivity', $('sensitivity').value); } catch { /* only for this visit then */ }
+});
+
 function frame() {
   // One change of the pen for each frame, so that a quick tap is not lost.
   const event = input.events.shift();
   if (event) input.x = event.x, input.y = event.y;
   if (event) input.touching = event.type !== 'up';
+  if (microphone.on) microphone.fill(new Int16Array(game.HEAPU8.buffer, game._gameEar(1), 128));
+  else game._gameEar(0);
   const result = check(game._gameFrame(+(event?.type === 'down'), +(event?.type === 'up'), +input.touching, input.x, input.y,
                                        input.keys | input.fresh, input.fresh));
   input.fresh = 0;
+  microphone.listened(game._gameListens() > 0);
   hear();
   if (changes !== game._gameChipChanges()) changes = game._gameChipChanges(), keepSave();
   if (result === 0) sceneOver();
@@ -122,13 +120,6 @@ function openTitle() {
   due = performance.now();
 }
 
-function openField() {
-  input.events.length = 0, input.touching = false;
-  running = check(game._gameOpenField()) > 0;
-  due = performance.now();
-  if (running) say('The field: walk with the arrow keys.');
-}
-
 function turnOn() {
   input.events.length = 0, input.touching = false;
   running = check(game._gameTurnOn()) > 0;
@@ -140,13 +131,13 @@ const begun = {
   title: 'The title: touch the lower screen, or use the arrow keys and X.',
   field: 'The field: walk with the arrow keys, X to talk and look. With a partner, hold W or the pen on the partner to search, then touch what shows up.',
   backup: 'Saving. Keep the page open.',
-  excavation: 'The excavation: tap to break the rock, then rub the soil away with the pen. Lift it when the gauge fills up. Hold W to look through the soil, B to blow.',
+  excavation: 'The excavation: tap to break the rock, then rub the soil away with the pen. Lift it when the gauge fills up. Hold W to look through the soil, and blow into the microphone.',
   lab: 'The lab: touch an entry, then its name. The button above leads back.',
   battle: 'A battle: walk with the arrow keys, let the partners attack with Q and W, and yourself with X, Z, S and A. When both gauges are full, Q and W together start an Ultimate.',
   briefing: 'Before the first battle: press X or touch the lower screen to go on.',
   result: 'The battle is won: hold X to count faster, and press it to go on.',
   team: 'The team: drag Spectrobes between the list and the places above it. The tabs lead to the other page, the button in the corner back to the lab.',
-  awakening: 'The awakening machine: arrows or the pen choose a fossil, a stroke upward puts it in. Then touch Talk and hold B to call it.',
+  awakening: 'The awakening machine: arrows or the pen choose a fossil, a stroke upward puts it in. Then touch Talk and call into the microphone.',
   chambers: 'The incubator: turn the ring with the arrow keys or the pen, X goes into a chamber, Z back to the lab.',
   chamber: 'Inside a chamber: touch a Spectrobe to look at it, or a button for minerals, moving, custom parts and lights.',
   minerals: 'Minerals for the chamber: drag them onto the tray, then touch OK.',
@@ -182,35 +173,20 @@ const placeNow = () => Object.keys(places).find(name => places[name] === game._g
 
 function sceneOver() {
   const from = game._gamePlace();
-  // The book of the lab goes on in the story. The one of the button above opens again.
-  if (from === places.book) {
-    const left = game._gameNext();
-    if (left > 0) return running = true, due = performance.now(), say(begun[placeNow()] ?? '');
+  const left = game._gameLeft();
+  input.events.length = 0, input.touching = false;
+  const connected = check(game._gameNext());
+  due = performance.now();
+  if (connected < 0) return;
+  if (connected === 0) {
+    // Back into the room, as after a scene that changed nothing
+    if (from === places.field || from === places.lab) running = check(game._gameSkip()) > 0;
+    else return openTitle(), running && say('That part is not connected yet. Back to the title.');
+    return running && say(from === places.lab ? `${labParts[left] ?? 'That part'} is not connected yet, so the menu opens again.`
+                                         : `${parts[left] ?? 'That part'} is not connected yet, so you are back in the room.`);
   }
-  if (from !== places.book) {
-    const left = game._gameLeft();
-    input.events.length = 0, input.touching = false;
-    const connected = check(game._gameNext());
-    due = performance.now();
-    if (connected < 0) return;
-    if (connected === 0) {
-      // Back into the room, as after a scene that changed nothing
-      if (from === places.field || from === places.lab) running = check(game._gameSkip()) > 0;
-      else return openTitle(), running && say('That part is not connected yet. Back to the title.');
-      return running && say(from === places.lab ? `${labParts[left] ?? 'That part'} is not connected yet, so the menu opens again.`
-                                           : `${parts[left] ?? 'That part'} is not connected yet, so you are back in the room.`);
-    }
-    running = true;
-    return say(begun[placeNow()] ?? '');
-  }
-  const at = game._malloc(20);
-  game._gameBook(at);
-  const [step, page, entry, names, list] = game.HEAP32.subarray(at / 4, at / 4 + 5);
-  game._free(at);
-  const opened = step === 2;
-  openBook(opened ? [page, entry, names, list] : undefined);
-  say(opened ? `You opened ${page ? 'special form' : 'family'} ${entry + 1}. Its 3D viewer opens from the book in the lab.`
-             : 'You left the picture book, so it opens again.');
+  running = true;
+  return say(begun[placeNow()] ?? '');
 }
 
 // As many pixels as the canvas has on this display
@@ -275,24 +251,19 @@ for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type,
   pen = null;
   input.events.push({ type: 'up', ...point(e) });
 });
-$('book').addEventListener('click', () => {
-  if (!game) return;
-  openBook();
-  if (running) say('Drag a number to the box at the top to open it. The tab with the second symbol has the special forms.');
-});
-$('power').addEventListener('click', turnOn);
-$('back').addEventListener('click', () => { input.fresh |= buttons.z; });
+// After a click on a setting, the keys go on to the game. Who uses the keyboard for the settings stays there.
+for (const part of document.querySelectorAll('.panel button, .panel input')) part.addEventListener('click', e => { if (e.detail) part.blur(); });
 addEventListener('keydown', e => {
   const button = buttons[e.key.toLowerCase()];
-  if (!button || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('button, input, select')) return;
+  if (!button || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('button, input')) return;
   e.preventDefault();
   if (!e.repeat) input.keys |= button, input.fresh |= button;
 });
 addEventListener('keyup', e => { input.keys &= ~(buttons[e.key.toLowerCase()] ?? 0); });
 addEventListener('blur', () => { input.keys = 0; });
-$('collection').addEventListener('change', () => { if (running) openBook(); });
 $('rom').addEventListener('change', async e => {
   const file = e.target.files[0];
+  e.target.blur();  // The keys belong to the game now.
   if (file) load(new Uint8Array(await file.arrayBuffer()));
 });
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../game/launcher_resources.hpp"
+#include "../game/core/launcher_resources.hpp"
 #include <cassert>
 #include <cstring>
 

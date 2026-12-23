@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "../geometry.hpp"
+#include "../core/geometry.hpp"
 
 namespace spectrobes::map {
 

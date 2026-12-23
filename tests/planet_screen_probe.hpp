@@ -3,7 +3,7 @@
 #include <cassert>
 #include <cmath>
 #include <vector>
-#include "../game/planet_screen.hpp"
+#include "../game/planets/planet_screen.hpp"
 
 namespace planet_screen_test {
 // A stand-in for the projection to the screen, the same as the harness's.

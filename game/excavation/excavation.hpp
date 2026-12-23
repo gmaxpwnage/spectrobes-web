@@ -2,7 +2,7 @@
 
 #include "debris.hpp"
 #include "stroke.hpp"
-#include "../camera.hpp"
+#include "../graphics/camera.hpp"
 
 namespace spectrobes::excavation {
 

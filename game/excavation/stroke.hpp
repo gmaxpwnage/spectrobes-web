@@ -1,7 +1,7 @@
 #pragma once
 
 #include "stamp.hpp"
-#include "../geometry.hpp"
+#include "../core/geometry.hpp"
 #include <utility>
 
 namespace spectrobes::excavation {

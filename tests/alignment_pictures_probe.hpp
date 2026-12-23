@@ -4,8 +4,8 @@
 #include <algorithm>
 #include <cassert>
 
-#include "../game/alignment_pictures.hpp"
-#include "../game/fossil_slides.hpp"
+#include "../game/story/alignment_pictures.hpp"
+#include "../game/story/fossil_slides.hpp"
 
 namespace alignment_pictures_test {
 using spectrobes::AlignmentPictures;

@@ -1,7 +1,7 @@
 // The setup, the frames and the film player of the Wi-Fi scene (overlay 11).
 #pragma once
 
-#include "../game/wifi_system.hpp"
+#include "../game/wifi/wifi_system.hpp"
 #include "wifi_scene_probe.hpp"
 
 namespace wifi_system_test {

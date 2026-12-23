@@ -1,7 +1,7 @@
 #pragma once
 
 #include "scene.hpp"
-#include "../resources.hpp"
+#include "../core/resources.hpp"
 #include <optional>
 
 namespace spectrobes::battle {

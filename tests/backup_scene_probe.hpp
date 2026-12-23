@@ -1,7 +1,7 @@
 #pragma once
 
 #include <cassert>
-#include "../game/backup_display.hpp"
+#include "../game/save/backup_display.hpp"
 
 namespace backup_scene_test {
 using Scene = spectrobes::BackupScene;

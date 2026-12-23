@@ -3,7 +3,7 @@
 #include <cassert>
 #include <vector>
 
-#include "../game/tournament_spectator.hpp"
+#include "../game/wireless/tournament_spectator.hpp"
 #include "link_record_bytes.hpp"
 
 namespace tournament_spectator_test {

@@ -52,7 +52,7 @@ private:
     // 02099AF0. Completion tests the sum before either screen steps.
     template<class Host>
     void fadeIn(Field& field, Save& save, Transition& transition, Host& host) {
-        host.setVolume(0, 13);
+        host.stopSound(13);
         const int sum = top + bottom;
         auto step = [](int brightness) {
             return std::clamp(brightness + (brightness < 0) - (brightness > 0), -16, 16);

@@ -27,7 +27,8 @@ jobs:
         run: |
           bash app/build.sh
           node --check build/app/play.mjs
-          for file in index.html play.mjs game.mjs game.wasm; do test -s "build/app/$file"; done
+          node --check build/app/microphone.mjs
+          for file in index.html play.mjs microphone.mjs game.mjs game.wasm; do test -s "build/app/$file"; done
       - uses: actions/upload-pages-artifact@v4
         with:
           path: build/app

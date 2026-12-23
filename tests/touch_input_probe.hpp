@@ -4,7 +4,7 @@
 #include <cassert>
 #include <cstring>
 
-#include "../game/touch_input.hpp"
+#include "../game/core/touch_input.hpp"
 
 namespace touch_input_test {
 using namespace spectrobes::touch_input;

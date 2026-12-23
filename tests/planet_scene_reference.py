@@ -73,8 +73,10 @@ def compare_planet_scene(rom, native, frames=420, visits=None, part=slice(None))
             app.check_commands(machine, name, frame)
             check_display(app, machine, name, frame)
             assert running == (not machine.left), (name, frame, running, machine.left)
+            app.check_sounds(machine, name, frame, 'the end')
             if not running:
                 machine.call(0x020B1E70, machine.work)
+                app.check_sounds(machine, 'the end')
                 ours, theirs = bytes((c.c_uint8 * STATE).from_address(native.gameState())), machine.get(SAVE, STATE)
                 wrong = [(hex(i), ours[i], theirs[i]) for i in range(0x1C64) if ours[i] != theirs[i] and not 0x1120 <= i < 0x1124]
                 assert not wrong, (name, 'state', wrong[:20])

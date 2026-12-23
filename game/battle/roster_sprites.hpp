@@ -11,7 +11,7 @@
 #include <functional>
 #include <vector>
 
-#include "../sprite_list.hpp"
+#include "../graphics/sprite_list.hpp"
 #include "status_windows.hpp"
 
 namespace spectrobes::team_list {

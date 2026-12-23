@@ -5,7 +5,7 @@
 #ifdef REFERENCE_TEST
 #include <cstring>
 
-#include "../game/screen_host.hpp"
+#include "../game/console/screen_host.hpp"
 
 namespace screen_test {
 constexpr uint32_t ramBase = 0x02000000, bufferBase = 0x02320000;

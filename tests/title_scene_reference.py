@@ -153,6 +153,7 @@ def compare_title_scene(rom, native, frames=1500, names=tuple(VISITS), part=slic
             assert bytes((c.c_uint8 * 0x10000).from_address(native.gameChip())) == scene.chip.data, (name, frame, 'chip')
             assert running == (not scene.left), (name, frame, running, scene.left)
             if not running:
+                app.check_sounds(scene, 'the end')
                 mine, theirs = bytes((c.c_uint8 * 0x1C6C).from_address(native.gameState())), scene.read(SAVE, 0x1C6C)
                 # Not the pointer to the boxes, which the app keeps elsewhere, and a word of both partners that the original
                 # leaves as it was on its stack

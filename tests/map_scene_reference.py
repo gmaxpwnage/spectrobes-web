@@ -203,6 +203,7 @@ def compare_field(rom, native, frames=760, every=4):
         running = app.done(native.gameFrame(0, 0, 0, 0, 0, *keys))
         assert running == (not machine.left), (frame, running, machine.left)
         if not running:
+            app.check_sounds(machine, frame, 'the end')
             ours, theirs = bytes((c.c_uint8 * STATE).from_address(native.gameState())), machine.get(SAVE, STATE)
             wrong = [hex(i) for i in range(0x1C64) if ours[i] != theirs[i] and not 0x1120 <= i < 0x1124]
             assert not wrong, (frame, 'state', wrong[:20])
@@ -234,6 +235,7 @@ def compare_field_rooms(rom, native, frames=24, rooms=ROOMS):
             machine.frame(keys)
             assert app.done(native.gameFrame(0, 0, 0, 0, 0, keys, 0)) == (not machine.left), (hex(room), frame)
             if machine.left:
+                app.check_sounds(machine, 'the end', frame)
                 break
             app.check_commands(machine, hex(room), frame)
             if frame % 6 == 0:
@@ -267,6 +269,7 @@ def compare_field_events(rom, native, events=WALKS, name='walks of the story'):
             assert app.done(native.gameFrame(0, 0, 0, 0, 0, key, key)) == (not machine.left), (event, frame)
             total += 1
             if machine.left:
+                app.check_sounds(machine, 'the end', frame)
                 break
             app.check_commands(machine, event, frame)
             if frame % 8 == 0:
@@ -332,6 +335,7 @@ def compare_field_flight(rom, native, part=slice(None), after=60):
             running = app.done(native.gameFrame(0, 0, 0, 0, 0, 0, 0))
             assert running == (not machine.left), (hex(room), frame, running, machine.left)
             if not running:
+                app.check_sounds(machine, 'the end')
                 ours, theirs = bytes((c.c_uint8 * STATE).from_address(native.gameState())), machine.get(SAVE, STATE)
                 wrong = [hex(i) for i in range(0x1C64) if ours[i] != theirs[i] and not 0x1120 <= i < 0x1124]
                 assert not wrong, (hex(room), frame, 'state', wrong[:20])
@@ -403,6 +407,7 @@ def compare_field_search(rom, native, part=slice(None), frames=130):
             assert running == (not machine.left), (partner, how, frame, running, machine.left)
             found += machine.word(field + 0x4824) != 0
             if not running:
+                app.check_sounds(machine, 'the end')
                 ours, theirs = bytes((c.c_uint8 * STATE).from_address(native.gameState())), machine.get(SAVE, STATE)
                 wrong = [hex(i) for i in range(0x1C64) if ours[i] != theirs[i] and not 0x1120 <= i < 0x1124]
                 assert not wrong, (partner, how, 'state', wrong[:20])

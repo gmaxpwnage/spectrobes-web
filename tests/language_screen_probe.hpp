@@ -4,7 +4,7 @@
 #include <cassert>
 #include <vector>
 
-#include "../game/language_screen.hpp"
+#include "../game/title/language_screen.hpp"
 
 namespace language_test {
 

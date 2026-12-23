@@ -5,7 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <vector>
-#include "../game/credits_flight.hpp"
+#include "../game/story/credits_flight.hpp"
 
 namespace credits_flight_test {
 using namespace spectrobes::credits;

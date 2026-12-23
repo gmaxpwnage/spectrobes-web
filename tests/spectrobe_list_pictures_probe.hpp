@@ -4,7 +4,7 @@
 #include <cassert>
 #include <cstring>
 
-#include "../game/spectrobe_list_pictures.hpp"
+#include "../game/storage/spectrobe_list_pictures.hpp"
 #include "screen_probe.hpp"
 
 namespace spectrobe_list_pictures_test {

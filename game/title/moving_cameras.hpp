@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../scene_camera.hpp"
+#include "../graphics/scene_camera.hpp"
 
 // Cameras that move during a scene of the title overlay (ASUE, ARM9 overlay 6).
 namespace spectrobes::title {

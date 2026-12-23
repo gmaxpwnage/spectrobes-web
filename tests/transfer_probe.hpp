@@ -3,7 +3,7 @@
 #include <cassert>
 #include <cstring>
 #include <type_traits>
-#include "../game/transfer_list.hpp"
+#include "../game/graphics/transfer_list.hpp"
 
 namespace transfer_test {
 using namespace spectrobes::sprites;

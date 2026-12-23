@@ -874,14 +874,14 @@ private:
         const uint16_t sound = voice < std::size(sounds) ? sounds[voice] : 0xFFFF;
         if (text.fast) {
             if (text.blip == -1) return;
-            host.stopEffect(sound, 0);
-            host.effect(2);
+            host.quiet(sound);
+            host.voice(2);
             text.blip = -1;
             return;
         }
         if (sound == 0xFFFF) return;
         if (text.blip <= 0) {
-            host.effect(sound);
+            host.voice(sound);
             text.blip = 2;
         }
         --text.blip;

@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <functional>
 
-#include "../sprite_list.hpp"
+#include "../graphics/sprite_list.hpp"
 
 namespace spectrobes::title {
 

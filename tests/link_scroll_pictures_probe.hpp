@@ -1,7 +1,7 @@
 #pragma once
 #include <cassert>
 #include <cstring>
-#include "../game/link_scroll_pictures.hpp"
+#include "../game/wireless/link_scroll_pictures.hpp"
 
 namespace link_scroll_pictures_test {
 using namespace spectrobes;

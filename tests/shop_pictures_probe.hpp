@@ -3,7 +3,7 @@
 
 #include <cassert>
 
-#include "../game/shop_pictures.hpp"
+#include "../game/shop/shop_pictures.hpp"
 #include "screen_probe.hpp"
 
 namespace shop_pictures_test {

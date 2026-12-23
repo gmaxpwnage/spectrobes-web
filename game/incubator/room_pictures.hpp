@@ -7,9 +7,9 @@
 #include <cstdint>
 #include <vector>
 
-#include "../geometry.hpp"
-#include "../species.hpp"
-#include "../sprite_list.hpp"
+#include "../core/geometry.hpp"
+#include "../save/species.hpp"
+#include "../graphics/sprite_list.hpp"
 
 namespace spectrobes::incubator {
 

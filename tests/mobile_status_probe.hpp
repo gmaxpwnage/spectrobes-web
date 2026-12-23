@@ -3,7 +3,7 @@
 #include <cassert>
 #include <vector>
 
-#include "../game/mobile_status.hpp"
+#include "../game/mobile/mobile_status.hpp"
 
 namespace mobile_status_test {
 

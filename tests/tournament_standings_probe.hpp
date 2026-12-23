@@ -2,7 +2,7 @@
 
 #include <cassert>
 #include <vector>
-#include "../game/tournament_standings.hpp"
+#include "../game/wireless/tournament_standings.hpp"
 #include "link_record_bytes.hpp"
 
 namespace standings_test {

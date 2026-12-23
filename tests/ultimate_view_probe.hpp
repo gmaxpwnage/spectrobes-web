@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../game/ultimate_director.hpp"
+#include "../game/ultimate/ultimate_director.hpp"
 #include <cassert>
 
 namespace ultimate_test {

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../game/object_list.hpp"
+#include "../game/core/object_list.hpp"
 #include <cassert>
 
 namespace object_test {

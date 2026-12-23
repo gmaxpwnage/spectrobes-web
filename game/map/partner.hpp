@@ -7,8 +7,8 @@
 #include <cstdlib>
 #include <optional>
 
-#include "../geometry.hpp"
-#include "../quaternion.hpp"
+#include "../core/geometry.hpp"
+#include "../core/quaternion.hpp"
 
 namespace spectrobes::map {
 

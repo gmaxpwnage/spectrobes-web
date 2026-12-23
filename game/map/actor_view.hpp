@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <cstdlib>
 
-#include "../geometry.hpp"
+#include "../core/geometry.hpp"
 #include "partner.hpp"
 #include "rolling_floor.hpp"
 

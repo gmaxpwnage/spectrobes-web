@@ -1,8 +1,8 @@
 #pragma once
 
-#include "../location.hpp"
-#include "../packed_list.hpp"
-#include "../party.hpp"
+#include "../core/location.hpp"
+#include "../core/packed_list.hpp"
+#include "../save/party.hpp"
 #include <array>
 #include <vector>
 

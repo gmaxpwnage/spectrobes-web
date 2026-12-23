@@ -117,6 +117,7 @@ def follow(app, scene, native, name, open_scene, state, boxes, steps, way, most)
         app.check(scene, name, frame, textures=True)
     assert scene.left == way, (name, frame, scene.left)
     scene.call(scene.EXIT, scene.work)
+    app.check_sounds(scene, 'the end')
     mine, theirs = bytes((c.c_uint8 * STATE).from_address(native.gameState())), scene.read(SAVE, STATE)
     wrong = [hex(i) for i in range(0x1C60) if mine[i] != theirs[i] and not BOXES <= i < BOXES + 4]
     assert not wrong, (name, 'state', wrong)

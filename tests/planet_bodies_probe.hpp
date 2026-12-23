@@ -5,7 +5,7 @@
 #include <cstring>
 #include <vector>
 
-#include "../game/planet_screen.hpp"
+#include "../game/planets/planet_screen.hpp"
 
 namespace planet_bodies_test {
 inline void testPlanetBodies() {

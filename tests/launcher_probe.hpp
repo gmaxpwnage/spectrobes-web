@@ -4,7 +4,7 @@
 #include <cstring>
 #include <initializer_list>
 
-#include "../game/launcher.hpp"
+#include "../game/core/launcher.hpp"
 
 namespace launcher_test {
 

@@ -34,7 +34,10 @@
   h1 { margin: 0; font-size: 34px; line-height: 1; letter-spacing: -.04em; }
   #controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   #picture { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-  #volume { vertical-align: middle; }
+  #microphone { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+  #micStatus { margin: 0; flex-basis: 100%; color: #b4c2d1; }
+  #heard { width: 90px; }
+  #volume, #sensitivity { vertical-align: middle; }
   button, select, label.file { font: inherit; color: inherit; background: #27394a; border: 1px solid #435063; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
   button:hover, label.file:hover { background: #35495d; }
   :focus-visible, .file:focus-within { outline: 2px solid #ffca7b; outline-offset: 2px; }
@@ -60,14 +63,6 @@
 <p id="status" role="status">Open your Spectrobes cartridge file (USA). It stays on this device.</p>
 <div id="controls">
   <label class="file">Open cartridge<input id="rom" type="file" accept=".nds"></label>
-  <label>Collection <select id="collection">
-    <option value="full">Everything found</option>
-    <option value="some">Half found</option>
-    <option value="none">Nothing found</option>
-  </select></label>
-  <button id="book" type="button">Picture book</button>
-  <button id="power" type="button">Turn on</button>
-  <button id="back" type="button">B (exit)</button>
 </div>
 <div id="picture">
   <label><input id="samples" type="checkbox" checked> Smooth edges (4x MSAA)</label>
@@ -76,8 +71,14 @@
   <label><input id="steady" type="checkbox" checked> Steady characters</label>
   <label>Volume <input id="volume" type="range" min="0" max="100" value="70"></label>
 </div>
+<div id="microphone">
+  <button id="mic" type="button">Turn on microphone</button>
+  <meter id="heard" min="0" max="1" value="0" aria-label="What the microphone hears"></meter>
+  <label>Sensitivity <input id="sensitivity" type="range" min="-2" max="4" step="0.5" value="1"></label>
+  <p id="micStatus" role="status">Blow and speak into it where the game asks for it.</p>
+</div>
 <details><summary>Controls</summary>
-<p>Arrow keys move. X and Z are A and B, S and A are X and Y, Q and W are L and R. Enter is Start, and Shift is Select. Hold B to blow into the microphone. Click or tap the lower screen to use the stylus.</p>
+<p>Arrow keys move. X and Z are A and B, S and A are X and Y, Q and W are L and R. Enter is Start, and Shift is Select. Without a microphone, hold B to blow into it. Click or tap the lower screen to use the stylus.</p>
 <p>Saved games stay in this browser.</p></details>
 <a href="https://github.com/gmaxpwnage/spectrobes-web">Source code</a>
 </section>

@@ -3,7 +3,7 @@
 #include <cassert>
 #include <vector>
 
-#include "../game/host_list.hpp"
+#include "../game/wireless/host_list.hpp"
 
 namespace host_list_test {
 

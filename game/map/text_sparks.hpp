@@ -6,8 +6,8 @@
 #include <cstdint>
 #include <optional>
 
-#include "../angles.hpp"
-#include "../geometry.hpp"
+#include "../core/angles.hpp"
+#include "../core/geometry.hpp"
 
 namespace spectrobes::map {
 

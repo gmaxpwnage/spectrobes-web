@@ -2,7 +2,7 @@
 
 #include <vector>
 
-#include "../game/picture_book.hpp"
+#include "../game/book/picture_book.hpp"
 
 namespace picture_book_test {
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../game/scene_camera.hpp"
+#include "../game/graphics/scene_camera.hpp"
 #include "../game/title/moving_cameras.hpp"
 #include "../game/title/page_scroll.hpp"
 #include <cassert>

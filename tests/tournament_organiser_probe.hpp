@@ -3,8 +3,8 @@
 #include <cassert>
 #include <vector>
 
-#include "../game/library_sort.hpp"
-#include "../game/tournament_organiser.hpp"
+#include "../game/core/library_sort.hpp"
+#include "../game/wireless/tournament_organiser.hpp"
 #include "link_record_bytes.hpp"
 
 namespace tournament_organiser_test {

@@ -4,8 +4,8 @@
 #include <array>
 #include <vector>
 
-#include "../geometry.hpp"
-#include "../resources.hpp"
+#include "../core/geometry.hpp"
+#include "../core/resources.hpp"
 
 namespace spectrobes::map {
 

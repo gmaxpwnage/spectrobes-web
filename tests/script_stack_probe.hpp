@@ -4,7 +4,7 @@
 #include <cassert>
 #include <vector>
 
-#include "../game/script_stack.hpp"
+#include "../game/core/script_stack.hpp"
 
 namespace script_stack_test {
 using spectrobes::ScriptStack;

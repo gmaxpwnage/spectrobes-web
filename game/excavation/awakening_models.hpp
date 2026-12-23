@@ -4,9 +4,9 @@
 #include <cstdint>
 #include <vector>
 
-#include "../geometry.hpp"
+#include "../core/geometry.hpp"
 #include "../map/transition.hpp"
-#include "../resources.hpp"
+#include "../core/resources.hpp"
 
 // The machine that awakens fossils (ASUE, ARM9 overlay 5). File numbers are
 // entries of PackData/_out.pck, and the comments give the names inside them.

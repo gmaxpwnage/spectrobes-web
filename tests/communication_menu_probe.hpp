@@ -4,7 +4,7 @@
 #include <cmath>
 #include <vector>
 
-#include "../game/communication_menu.hpp"
+#include "../game/wireless/communication_menu.hpp"
 
 namespace communication_menu_test {
 

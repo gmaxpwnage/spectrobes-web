@@ -3,7 +3,7 @@
 #include <cassert>
 #include <cstring>
 #include <type_traits>
-#include "../game/display_lists.hpp"
+#include "../game/graphics/display_lists.hpp"
 
 namespace display_test {
 using namespace spectrobes::sprites;

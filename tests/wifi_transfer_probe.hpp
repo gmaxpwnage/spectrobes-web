@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../game/wifi_transfer.hpp"
+#include "../game/wifi/wifi_transfer.hpp"
 #include <cassert>
 #include <cstring>
 

@@ -99,6 +99,7 @@ def compare_status_scene(rom, native, frames=700, part=slice(None)):
             before, keys = down, now
             assert running == (not scene.left), (name, frame, running, scene.left)
             if not running:
+                app.check_sounds(scene, 'the end')
                 mine, theirs = bytes((c.c_uint8 * 0x1C6C).from_address(native.gameState())), scene.read(SAVE, 0x1C6C)
                 wrong = [hex(i) for i in range(0x1C60) if mine[i] != theirs[i] and not BOXES <= i < STORED]
                 assert not wrong, (name, 'state', wrong)

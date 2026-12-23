@@ -1,8 +1,8 @@
 #pragma once
 
-#include "../random.hpp"
-#include "../angles.hpp"
-#include "../geometry.hpp"
+#include "../core/random.hpp"
+#include "../core/angles.hpp"
+#include "../core/geometry.hpp"
 #include "field.hpp"
 #include <array>
 

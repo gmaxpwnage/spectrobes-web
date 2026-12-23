@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <optional>
 
-#include "../collection.hpp"
+#include "../save/collection.hpp"
 #include "mineral.hpp"
 
 // The incubator of the ship (ASUE, ARM9 overlay 2). Each of its four chambers

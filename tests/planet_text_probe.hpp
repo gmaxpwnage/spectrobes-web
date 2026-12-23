@@ -2,8 +2,8 @@
 
 #include <cassert>
 #include <cstring>
-#include "../game/planet_text.hpp"
-#include "../game/planet_labels.hpp"
+#include "../game/planets/planet_text.hpp"
+#include "../game/planets/planet_labels.hpp"
 
 namespace planet_text_test {
 using spectrobes::planet::PlanetText;

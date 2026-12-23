@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../game/model.hpp"
+#include "../game/graphics/model.hpp"
 #include <cassert>
 
 namespace render_test {

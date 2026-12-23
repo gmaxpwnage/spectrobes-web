@@ -3,9 +3,9 @@
 #include <memory>
 #include <string>
 
-#include "engine.hpp"
+#include "../game/engine.hpp"
 #ifdef PICTURE_TEST
-#include "display.hpp"
+#include "../game/console/display.hpp"
 #endif
 
 #ifdef __EMSCRIPTEN__
@@ -101,6 +101,10 @@ API int gameLeft() {
     return map ? int(map->left) : 0;
 }
 API int gamePlace() { return engine ? int(engine->where()) : 0; }
+// The microphone: the page writes its last 128 samples here before each frame, at 8000 in a second.
+API int16_t* gameEar(int open) { return engine ? (engine->console.ear.open = open != 0, engine->console.ear.heard.data()) : nullptr; }
+// Whether the game listened in the last frame
+API int gameListens() { return engine && engine->console.ear.wanted; }
 int keptScale = 2;  // of the pictures that gameFrame keeps
 bool trailing = false;  // whether the last frame left a trail
 int drawnScale = 0;  // of the 3D layer that is there now; 0 after the settings changed
@@ -112,6 +116,7 @@ API int gameFrame(int pressed, int released, int touching, int x, int y, int key
 #ifdef __EMSCRIPTEN__
         if (engine->running()) engine->running()->photograph = photograph;
 #endif
+        engine->console.ear.wanted = false;
         const int going = int(engine->frame({pressed != 0, released != 0, touching != 0, x, y, uint16_t(keys & 0xFFF), uint16_t(newKeys & 0xFFF), (keys & 0x1000) != 0}));
 #ifdef __EMSCRIPTEN__
         // Every frame counts here, also those that are not shown.
@@ -195,6 +200,7 @@ API void gameBook(int* out) {
     for (int v : {int(rules.step()), int(choice.page), int(choice.entry), int(choice.names), int(choice.list)}) *out++ = v;
 }
 #if defined(REFERENCE_TEST) || defined(PICTURE_TEST)
+API int gameSoundOf(int handle, int effect) { return guarded([&] { return engine->console.sound(unsigned(handle), unsigned(effect)), 1; }); }
 API int gameOpenMovie(int scene) { return guarded([&] { return engine->storage.setHalf(0x7A, uint16_t(scene)), engine->openMovie(), 1; }); }
 API int gamePassPlanets() { return guarded([&] { return engine->passPlanets(), 1; }); }
 API int gameOpenExcavation() { return guarded([&] { return engine->openExcavation(), 1; }); }
@@ -303,6 +309,8 @@ API int gameSway(uint8_t* out) {  // the shifts of the lines, for tests
     return lines ? std::copy_n(lines, 192, out), 1 : 0;
 }
 API int gameEffect(int handle) { return engine->console.sounds().effectOf(handle); }
+API int gameHears(int effect) { return engine->console.sounds().playingEffects(effect); }
+API int gameSong(int handle) { return engine->console.sounds().songOf(handle); }
 API void gameHealth(int side, int hp) {
     if (auto* b = dynamic_cast<app::BattleScreen*>(engine->running())) b->setHealth(unsigned(side), int16_t(hp));
 }

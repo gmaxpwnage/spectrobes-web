@@ -6,7 +6,7 @@
 #include <cstdlib>
 #include <vector>
 
-#include "../collection.hpp"
+#include "../save/collection.hpp"
 #include "chamber.hpp"
 
 // The screen on which the player moves Spectrobes between a chamber, the team

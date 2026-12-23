@@ -47,6 +47,7 @@ def compare_mobile_scene(rom, native, frames=1500, part=slice(None)):
             before = down
             assert running == (not scene.left), (name, frame, running, scene.left)
             if not running:
+                app.check_sounds(scene, 'the end')
                 mine, theirs = bytes((c.c_uint8 * 0x1C6C).from_address(native.gameState())), scene.read(SAVE, 0x1C6C)
                 wrong = [hex(i) for i in range(0x1C60) if mine[i] != theirs[i] and not 0x1120 <= i < 0x1124]
                 assert not wrong, (name, 'state', wrong)

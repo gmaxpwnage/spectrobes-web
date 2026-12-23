@@ -5,9 +5,9 @@
 #include <cstdint>
 #include <optional>
 
-#include "../collection.hpp"
-#include "../party.hpp"
-#include "../resources.hpp"
+#include "../save/collection.hpp"
+#include "../save/party.hpp"
+#include "../core/resources.hpp"
 
 // The scene after a won battle, "Seq_BtlRslt" in the game (ASUE, ARM9 overlay
 // 8). Both partners that fought grow, and the player gets money and sometimes

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../game/animation_track.hpp"
+#include "../game/graphics/animation_track.hpp"
 #include "../game/battle/resources.hpp"
 #include <cassert>
 

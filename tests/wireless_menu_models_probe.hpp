@@ -1,5 +1,5 @@
 #pragma once
-#include "../game/wireless_menu_models.hpp"
+#include "../game/wireless/wireless_menu_models.hpp"
 
 namespace menu_models_test {
 using Models = spectrobes::WirelessMenuModels;

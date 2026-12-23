@@ -5,7 +5,7 @@
 #include <cstring>
 #include <vector>
 
-#include "../game/wifi_scene.hpp"
+#include "../game/wifi/wifi_scene.hpp"
 
 namespace wifi_scene_test {
 using Scene = spectrobes::WifiScene;

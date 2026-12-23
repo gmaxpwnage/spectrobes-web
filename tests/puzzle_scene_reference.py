@@ -76,6 +76,7 @@ def compare_puzzle_scene(rom, native, part=slice(None)):
             if not going:
                 break
         assert not going, (name, 'still there')
+        app.check_sounds(machine, name, 'the end')
         theirs = machine.get(SAVE, STATE)
         mine = bytes((c.c_uint8 * STATE).from_address(native.gameState()))
         wrong = [(hex(i), mine[i], theirs[i]) for i in range(STATE) if mine[i] != theirs[i] and i not in range(0x1120, 0x1124)]

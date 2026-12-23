@@ -5,7 +5,7 @@
 #include <functional>
 #include <optional>
 
-#include "../resources.hpp"
+#include "../core/resources.hpp"
 
 // The Spectrobe that Seq_TeamSelMB (ARM9 overlay 7) shows on the upper screen
 // while the player picks a team for a course or a linked battle. The list sets

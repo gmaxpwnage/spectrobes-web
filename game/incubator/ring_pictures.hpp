@@ -8,9 +8,9 @@
 #include <optional>
 #include <vector>
 
-#include "../geometry.hpp"
-#include "../screen_host.hpp"
-#include "../species.hpp"
+#include "../core/geometry.hpp"
+#include "../console/screen_host.hpp"
+#include "../save/species.hpp"
 #include "room_pictures.hpp"
 
 namespace spectrobes::incubator {

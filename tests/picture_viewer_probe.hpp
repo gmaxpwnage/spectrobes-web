@@ -3,7 +3,7 @@
 #include <cassert>
 #include <vector>
 
-#include "../game/picture_viewer.hpp"
+#include "../game/book/picture_viewer.hpp"
 
 namespace picture_viewer_test {
 

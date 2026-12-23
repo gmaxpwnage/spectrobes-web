@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../resources.hpp"
+#include "../core/resources.hpp"
 #include <array>
 #include <cstdint>
 #include <optional>

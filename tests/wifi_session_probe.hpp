@@ -1,7 +1,7 @@
 // The connection's scripts and downloads in the Wi-Fi scene (overlay 11).
 #pragma once
 
-#include "../game/wifi_session.hpp"
+#include "../game/wifi/wifi_session.hpp"
 #include "wifi_scene_probe.hpp"
 
 namespace wifi_session_test {

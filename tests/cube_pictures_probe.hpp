@@ -3,7 +3,7 @@
 
 #include <cassert>
 
-#include "../game/cube_pictures.hpp"
+#include "../game/lab/cube_pictures.hpp"
 
 namespace cube_pictures_test {
 using spectrobes::CubePictures;

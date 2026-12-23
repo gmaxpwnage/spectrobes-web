@@ -2,7 +2,7 @@
 
 #include "combat.hpp"
 #include "turns.hpp"
-#include "../party.hpp"
+#include "../save/party.hpp"
 
 namespace spectrobes::battle {
 

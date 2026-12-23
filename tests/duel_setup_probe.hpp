@@ -3,7 +3,7 @@
 #include <cassert>
 #include <vector>
 
-#include "../game/duel_setup.hpp"
+#include "../game/wireless/duel_setup.hpp"
 #include "link_record_bytes.hpp"
 
 namespace duel_setup_test {

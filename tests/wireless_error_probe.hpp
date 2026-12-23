@@ -2,8 +2,8 @@
 
 #include <cassert>
 #include <vector>
-#include "../game/font_viewer.hpp"
-#include "../game/wireless_error.hpp"
+#include "../game/graphics/font_viewer.hpp"
+#include "../game/wireless/wireless_error.hpp"
 
 namespace wireless_error_test {
 using spectrobes::FontViewer;

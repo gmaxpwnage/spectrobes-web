@@ -3,7 +3,7 @@
 #include <cassert>
 #include <vector>
 
-#include "../game/rules_room.hpp"
+#include "../game/wireless/rules_room.hpp"
 #include "link_record_bytes.hpp"
 
 namespace rules_room_test {

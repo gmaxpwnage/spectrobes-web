@@ -3,7 +3,7 @@
 
 #include <cassert>
 
-#include "../game/sprite_list.hpp"
+#include "../game/graphics/sprite_list.hpp"
 
 namespace sprite_list_test {
 using namespace spectrobes::sprites;

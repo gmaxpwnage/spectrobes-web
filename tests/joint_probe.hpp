@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../game/material_animation.hpp"
+#include "../game/graphics/material_animation.hpp"
 #include <cassert>
 
 namespace joint_test {

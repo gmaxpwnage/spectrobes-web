@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../game/movie.hpp"
+#include "../game/story/movie.hpp"
 #include <cassert>
 
 namespace movie_test {

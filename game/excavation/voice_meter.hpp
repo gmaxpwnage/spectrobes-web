@@ -1,7 +1,7 @@
 #pragma once
 
 #include <algorithm>
-#include "../microphone.hpp"
+#include "../sound/microphone.hpp"
 
 namespace spectrobes::excavation {
 

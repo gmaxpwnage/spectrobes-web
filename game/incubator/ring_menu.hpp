@@ -6,8 +6,8 @@
 #include <functional>
 #include <optional>
 
-#include "../angles.hpp"
-#include "../geometry.hpp"
+#include "../core/angles.hpp"
+#include "../core/geometry.hpp"
 
 // The ring of models in three screens of the incubator (ASUE, ARM9 overlay 2):
 // the four lights (020A4450), the custom parts of a Spectrobe (020A969C) and

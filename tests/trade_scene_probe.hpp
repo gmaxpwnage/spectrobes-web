@@ -3,7 +3,7 @@
 #include <cassert>
 #include <cstring>
 #include <vector>
-#include "../game/trade_scene.hpp"
+#include "../game/wireless/trade_scene.hpp"
 
 namespace trade_scene_test {
 using namespace spectrobes;

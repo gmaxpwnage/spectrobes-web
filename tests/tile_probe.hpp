@@ -3,7 +3,7 @@
 #include <cassert>
 #include <cstring>
 #include <type_traits>
-#include "../game/tile_list.hpp"
+#include "../game/graphics/tile_list.hpp"
 
 namespace tile_test {
 using namespace spectrobes::sprites;

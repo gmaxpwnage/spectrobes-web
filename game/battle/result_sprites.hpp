@@ -5,7 +5,7 @@
 #include <array>
 #include <cstdint>
 
-#include "../screen_host.hpp"
+#include "../console/screen_host.hpp"
 #include "result.hpp"
 
 namespace spectrobes::battle {

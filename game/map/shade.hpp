@@ -9,8 +9,8 @@
 #include <cstdint>
 #include <functional>
 
-#include "../angles.hpp"
-#include "../geometry.hpp"
+#include "../core/angles.hpp"
+#include "../core/geometry.hpp"
 
 namespace spectrobes::map {
 

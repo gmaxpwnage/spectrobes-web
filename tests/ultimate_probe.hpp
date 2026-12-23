@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../game/ultimate_cast.hpp"
+#include "../game/ultimate/ultimate_cast.hpp"
 
 #include <cassert>
 

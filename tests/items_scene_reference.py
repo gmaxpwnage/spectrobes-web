@@ -142,6 +142,7 @@ def play(rom, native, scene, open_it, visits, frames=1500, boxes=bytes(0x4000)):
             scene.frame(down, x, y, now, new)
             running = app.done(native.gameFrame(down & ~before, before & ~down, down, x, y, now, new))
             before, keys = down, now
+            app.check_sounds(scene, 'the end')
             mine, theirs = bytes((c.c_uint8 * 0x1C6C).from_address(native.gameState())), scene.read(SAVE, 0x1C6C)
             wrong = [(hex(i), mine[i], theirs[i]) for i in range(0x1C60) if mine[i] != theirs[i] and not BOXES <= i < STORED and i // 4 != CHOSEN // 4]
             assert not wrong, (name, frame, 'state', wrong[:20])
