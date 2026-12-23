@@ -65,12 +65,12 @@ inline void testCommunicationMenu() {
 
 extern "C" {
 
-__declspec(dllexport) spectrobes::CommunicationMenu* menuCreate(const int16_t* table, int saved, int top, int bottom) {
+spectrobes::CommunicationMenu* menuCreate(const int16_t* table, int saved, int top, int bottom) {
     return new spectrobes::CommunicationMenu(table, unsigned(saved), top, bottom);
 }
-__declspec(dllexport) void menuDestroy(spectrobes::CommunicationMenu* menu) { delete menu; }
+void menuDestroy(spectrobes::CommunicationMenu* menu) { delete menu; }
 // `in`: pressed, released, held, x, y, last x, last y, A, B, right, left.
-__declspec(dllexport) int menuUpdate(spectrobes::CommunicationMenu* menu, const int* in, int* sounds, int* out) {
+int menuUpdate(spectrobes::CommunicationMenu* menu, const int* in, int* sounds, int* out) {
     communication_menu_test::Host host;
     menu->update({in[0] != 0, in[1] != 0, in[2] != 0, in[3], in[4], in[5], in[6], in[7] != 0, in[8] != 0, in[9] != 0, in[10] != 0}, host);
     const int values[]{int(menu->step()), menu->result(), int(menu->front()), int(menu->target()), menu->turning(),

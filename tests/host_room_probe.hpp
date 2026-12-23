@@ -104,16 +104,16 @@ struct HostRoomCase : LinkSaveBytes {
 
 extern "C" {
 
-__declspec(dllexport) HostRoomCase* hostRoomCreate(const uint8_t* save, uint32_t saveAt, const uint8_t* own, int top, int bottom) {
+HostRoomCase* hostRoomCreate(const uint8_t* save, uint32_t saveAt, const uint8_t* own, int top, int bottom) {
     auto* visit = new HostRoomCase(save, saveAt, LinkSaveBytes::player(own, 0));
     visit->room.setBrightness(top, bottom);
     return visit;
 }
-__declspec(dllexport) void hostRoomDestroy(HostRoomCase* visit) { delete visit; }
+void hostRoomDestroy(HostRoomCase* visit) { delete visit; }
 // The library's calls into the scene: 0 a guest asks to join (its 28 bytes,
 // slot and kind), 1 a guest dropped (slot), 2 the beacon changed, 3 a message
 // went out (or failed). Returns what the scene answers, and its events.
-__declspec(dllexport) int hostRoomCall(HostRoomCase* visit, int call, const uint8_t* player, int slot, int kind, int* events, int* count) {
+int hostRoomCall(HostRoomCase* visit, int call, const uint8_t* player, int slot, int kind, int* events, int* count) {
     visit->host.events.clear();
     int answer = 1;
     if (call == 0) {
@@ -132,7 +132,7 @@ __declspec(dllexport) int hostRoomCall(HostRoomCase* visit, int call, const uint
 // `in`: pressed, held, x, y, B, the wireless state, alone, whether the library
 // takes a message, and this station's number. `sent` gets the message: whether
 // there was one, its mask and slot, then the player's 28 bytes.
-__declspec(dllexport) int hostRoomUpdate(HostRoomCase* visit, const int* in, int* events, int* out, uint8_t* save, int* sent, uint8_t* player) {
+int hostRoomUpdate(HostRoomCase* visit, const int* in, int* events, int* out, uint8_t* save, int* sent, uint8_t* player) {
     auto& host = visit->host;
     host.events.clear(), host.messages.clear();
     host.takes = in[7] != 0, host.own = uint16_t(in[8]);

@@ -40,13 +40,13 @@ inline void testStaffRoll() {
 extern "C" {
 
 // `data`: kind, page and width of every line.
-__declspec(dllexport) spectrobes::StaffRoll* staffCreate(const int* data, int count, int time) {
+spectrobes::StaffRoll* staffCreate(const int* data, int count, int time) {
     std::vector<spectrobes::StaffRoll::Line> lines;
     for (int i = 0; i < count; ++i, data += 3) lines.push_back({spectrobes::StaffRoll::Kind(data[0]), data[1], data[2]});
     return new spectrobes::StaffRoll(std::move(lines), time);
 }
-__declspec(dllexport) void staffDestroy(spectrobes::StaffRoll* self) { delete self; }
-__declspec(dllexport) int staffRead(const spectrobes::StaffRoll* self, int* out) {
+void staffDestroy(spectrobes::StaffRoll* self) { delete self; }
+int staffRead(const spectrobes::StaffRoll* self, int* out) {
     *out++ = int(self->current()), *out++ = int(self->flight()), *out++ = self->timeLeft();
     for (int i = 0; i < int(self->rows().size()); ++i) {
         const auto& row = self->rows()[i];
@@ -54,7 +54,7 @@ __declspec(dllexport) int staffRead(const spectrobes::StaffRoll* self, int* out)
     }
     return int(self->rows().size());
 }
-__declspec(dllexport) void staffUpdate(spectrobes::StaffRoll* self) { self->update(); }
+void staffUpdate(spectrobes::StaffRoll* self) { self->update(); }
 
 }
 

@@ -82,13 +82,13 @@ struct TournamentBracketCase : LinkSaveBytes {
 
 extern "C" {
 
-__declspec(dllexport) TournamentBracketCase* bracketCreate(const uint8_t* save, uint32_t saveAt, int hosting) {
+TournamentBracketCase* bracketCreate(const uint8_t* save, uint32_t saveAt, int hosting) {
     return new TournamentBracketCase(save, saveAt, hosting != 0);
 }
-__declspec(dllexport) void bracketDestroy(TournamentBracketCase* visit) { delete visit; }
+void bracketDestroy(TournamentBracketCase* visit) { delete visit; }
 // `in`: pressed, held, x, y, last x and y, B, L or R, the wireless state and the linked stations;
 // `states`: each station's state and linked stations.
-__declspec(dllexport) int bracketUpdate(TournamentBracketCase* visit, const int* in, const uint16_t* states, int* events, int* out,
+int bracketUpdate(TournamentBracketCase* visit, const int* in, const uint16_t* states, int* events, int* out,
                                         uint8_t* save) {
     using spectrobes::TournamentBracket;
     tournament_bracket_test::Host host;

@@ -23,7 +23,7 @@ inline void testTradeList() {
 }
 
 #ifdef REFERENCE_TEST
-extern "C" __declspec(dllexport) int tradeList(int category, const uint8_t* stored, const uint8_t* parts,
+extern "C" int tradeList(int category, const uint8_t* stored, const uint8_t* parts,
                                                const uint8_t* fossilData, const uint8_t* species, int size,
                                                const uint8_t* partRows, const int* orders, int count, int* out) {
     List list{List::Category(category)};

@@ -116,9 +116,9 @@ struct PuzzleScene {
 
 extern "C" {
 
-__declspec(dllexport) SlidesScene* slidesCreate() { return new SlidesScene; }
-__declspec(dllexport) void slidesDestroy(SlidesScene* self) { delete self; }
-__declspec(dllexport) int slidesUpdate(SlidesScene* self, int tapped, int* state) {
+SlidesScene* slidesCreate() { return new SlidesScene; }
+void slidesDestroy(SlidesScene* self) { delete self; }
+int slidesUpdate(SlidesScene* self, int tapped, int* state) {
     self->host.events.clear();
     self->slides.update(tapped != 0, self->host);
     const auto& slides = self->slides;
@@ -127,24 +127,24 @@ __declspec(dllexport) int slidesUpdate(SlidesScene* self, int tapped, int* state
     return int(self->host.events.size());
 }
 
-__declspec(dllexport) void fixedWaves(int radians, int64_t* out) {
+void fixedWaves(int radians, int64_t* out) {
     const auto size = uint32_t(std::abs(radians));
     out[0] = spectrobes::trigonometry::wave(size, 0) * (radians < 0 ? -1 : 1), out[1] = spectrobes::trigonometry::wave(size, 2);
     out[2] = spectrobes::sineOfRadians(radians), out[3] = spectrobes::cosineOfRadians(radians);
 }
-__declspec(dllexport) int radianDirection(const int16_t* arctangent, int y, int x) { return spectrobes::RadianTable{arctangent}.direction(y, x); }
-__declspec(dllexport) void rotationAround(const int* axis, int degrees, int* out) {
+int radianDirection(const int16_t* arctangent, int y, int x) { return spectrobes::RadianTable{arctangent}.direction(y, x); }
+void rotationAround(const int* axis, int degrees, int* out) {
     const auto turn = spectrobes::Quaternion::around({axis[0], axis[1], axis[2]}, degrees);
     out[0] = turn.x, out[1] = turn.y, out[2] = turn.z, out[3] = turn.w;
 }
 
-__declspec(dllexport) PuzzleScene* puzzleCreate(int machineFrames, int ballFrames, const int16_t* arctangent) {
+PuzzleScene* puzzleCreate(int machineFrames, int ballFrames, const int16_t* arctangent) {
     return new PuzzleScene{{}, {machineFrames, ballFrames, {arctangent}}};
 }
-__declspec(dllexport) void puzzleDestroy(PuzzleScene* self) { delete self; }
+void puzzleDestroy(PuzzleScene* self) { delete self; }
 
 // `in`: pen now and before, pressed, released, both invalid, back, select, whether the rolling sound plays.
-__declspec(dllexport) int puzzleUpdate(PuzzleScene* self, const int* in, int* events, int* state) {
+int puzzleUpdate(PuzzleScene* self, const int* in, int* events, int* state) {
     self->host.events.clear();
     self->host.isPlaying = in[10] != 0;
     self->puzzle.update({{in[0], in[1]}, {in[2], in[3]}, in[4] != 0, in[5] != 0, in[6] != 0, in[7] != 0, in[8] != 0, in[9] != 0}, self->host);

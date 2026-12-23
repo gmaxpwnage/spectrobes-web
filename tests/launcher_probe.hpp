@@ -103,21 +103,21 @@ struct LauncherServices : LauncherDrawing {
 
 extern "C" {
 
-__declspec(dllexport) LauncherScene* launcherCreate(int groups) { return new LauncherScene{spectrobes::Launcher(groups), {}}; }
-__declspec(dllexport) void launcherDestroy(LauncherScene* self) { delete self; }
+LauncherScene* launcherCreate(int groups) { return new LauncherScene{spectrobes::Launcher(groups), {}}; }
+void launcherDestroy(LauncherScene* self) { delete self; }
 
-__declspec(dllexport) int launcherDraw(LauncherScene* self, int x, int y, int pressed, int down,
+int launcherDraw(LauncherScene* self, int x, int y, int pressed, int down,
                                      const uint8_t* ram, int* out) {
     LauncherDrawing host{ram, out};
     spectrobes::LauncherDisplay::update(self->launcher, {{x, y}, pressed != 0, down != 0}, host);
     return int(host.out - out);
 }
 
-__declspec(dllexport) int launcherHighlight(int attr, int on) {
+int launcherHighlight(int attr, int on) {
     return spectrobes::LauncherDisplay::highlight(uint16_t(attr), on != 0);
 }
 
-__declspec(dllexport) int launcherSequence(const int* v, const uint8_t* ram, int* out) {
+int launcherSequence(const int* v, const uint8_t* ram, int* out) {
     using Seq = spectrobes::LauncherSequence;
     LauncherServices host{{ram, out}, v[3], bool(v[4]), bool(v[5]), {}};
     for (int i = 0; i < 4; ++i) host.buttons[i] = uint16_t(v[7+i]);
@@ -129,7 +129,7 @@ __declspec(dllexport) int launcherSequence(const int* v, const uint8_t* ram, int
     return int(host.out - out);
 }
 
-__declspec(dllexport) void launcherIcon(const int* v, int* out) {
+void launcherIcon(const int* v, int* out) {
     spectrobes::LauncherIcon icon{v[0], v[1], v[2], v[3]};
     auto initial = icon;
     auto setup = initial.reset(uint16_t(v[4]), v[5], v[6], v[7], v[8]);
@@ -147,7 +147,7 @@ __declspec(dllexport) void launcherIcon(const int* v, int* out) {
 }
 
 // `out`: whether the scene starts, the group, the scene and the number of scenes, the piece, fades and stops.
-__declspec(dllexport) void launcherUpdate(LauncherScene* self, int x, int y, int pressed, int down, int playing, uint64_t ticks,
+void launcherUpdate(LauncherScene* self, int x, int y, int pressed, int down, int playing, uint64_t ticks,
                                           const int* counts, int* out) {
     launcher_test::MusicHost host;
     self->music.update(playing != 0, ticks, host);

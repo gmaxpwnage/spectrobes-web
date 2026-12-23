@@ -84,12 +84,12 @@ struct EvolutionScene {
 
 extern "C" {
 
-__declspec(dllexport) EvolutionScene* evolutionCreate() { return new EvolutionScene; }
-__declspec(dllexport) void evolutionDestroy(EvolutionScene* self) { delete self; }
+EvolutionScene* evolutionCreate() { return new EvolutionScene; }
+void evolutionDestroy(EvolutionScene* self) { delete self; }
 
 // `input`: down, was down, x, y, x and y before, confirm, any. Returns the
 // number of events with four values each.
-__declspec(dllexport) int evolutionUpdate(EvolutionScene* self, const int* input, int* events, int* state) {
+int evolutionUpdate(EvolutionScene* self, const int* input, int* events, int* state) {
     self->host.events.clear();
     self->scene.update({input[0] != 0, input[1] != 0, {input[2], input[3]}, {input[4], input[5]}, input[6] != 0, input[7] != 0},
                        self->host);
@@ -100,7 +100,7 @@ __declspec(dllexport) int evolutionUpdate(EvolutionScene* self, const int* input
     return int(self->host.events.size());
 }
 
-__declspec(dllexport) int glowDab(int x, int y, int* pixels) {
+int glowDab(int x, int y, int* pixels) {
     int count = 0;
     spectrobes::incubator::glow::dab({x, y}, [&](spectrobes::incubator::Dot at) {
         pixels[2 * count] = at.x;

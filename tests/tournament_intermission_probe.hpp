@@ -36,7 +36,7 @@ inline void testIntermission() {
 }
 
 #ifdef REFERENCE_TEST
-extern "C" __declspec(dllexport) void intermissionStep(int stage, int* data, const uint16_t* words) {
+extern "C" void intermissionStep(int stage, int* data, const uint16_t* words) {
     Screen screen{Screen::Result(data[0]), data[1], data[2]};
     std::array<int, 2> brightness{data[3], data[4]};
     spectrobes::LinkRecord record;
@@ -102,11 +102,11 @@ struct Replay : guest_room_test::LinkSaveBytes {
     void request(Screen::Request action) { events.push_back(100 + int(action)); }
 };
 
-extern "C" __declspec(dllexport) Replay* intermissionCreate(const uint8_t* save, uint32_t base, const int* initial) {
+extern "C" Replay* intermissionCreate(const uint8_t* save, uint32_t base, const int* initial) {
     return new Replay(save, base, initial);
 }
-extern "C" __declspec(dllexport) void intermissionDestroy(Replay* replay) { delete replay; }
-extern "C" __declspec(dllexport) int intermissionFrame(Replay* replay, const int* input, const uint16_t* words,
+extern "C" void intermissionDestroy(Replay* replay) { delete replay; }
+extern "C" int intermissionFrame(Replay* replay, const int* input, const uint16_t* words,
                                                        int* out, int* events, uint8_t* save) {
     std::array<spectrobes::LinkShared, 16> shared{};
     for (int i = 0; i < 16; ++i) shared[i] = {words[2*i], words[2*i+1]};

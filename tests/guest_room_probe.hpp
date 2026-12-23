@@ -86,7 +86,7 @@ struct GuestRoomCase : LinkSaveBytes {
 
 extern "C" {
 
-__declspec(dllexport) GuestRoomCase* guestCreate(const uint8_t* save, uint32_t saveAt, const uint8_t* beacon, int top, int bottom) {
+GuestRoomCase* guestCreate(const uint8_t* save, uint32_t saveAt, const uint8_t* beacon, int top, int bottom) {
     // The station's name is at +84 of its beacon, its address at +4.
     spectrobes::LinkPlayer station;
     std::copy_n(beacon + 84, 22, station.name.begin());
@@ -95,16 +95,16 @@ __declspec(dllexport) GuestRoomCase* guestCreate(const uint8_t* save, uint32_t s
     visit->room.setBrightness(top, bottom);
     return visit;
 }
-__declspec(dllexport) void guestDestroy(GuestRoomCase* visit) { delete visit; }
+void guestDestroy(GuestRoomCase* visit) { delete visit; }
 // 020CB050 on its own: the save's members and limit, then a player of 28 bytes.
-__declspec(dllexport) int linkAddPlayer(int members, int limit, const uint8_t* bytes, uint8_t* name) {
+int linkAddPlayer(int members, int limit, const uint8_t* bytes, uint8_t* name) {
     spectrobes::LinkRecord record;
     record.members = uint16_t(members), record.playerLimit = limit;
     record.addPlayer(GuestRoomCase::player(bytes, 0));
     for (unsigned slot = 0; slot < 16; ++slot) name[slot] = record.players[slot].name[0];
     return record.members;
 }
-__declspec(dllexport) void guestReceive(GuestRoomCase* visit, const uint8_t* message) {
+void guestReceive(GuestRoomCase* visit, const uint8_t* message) {
     spectrobes::GuestRoom::Message got;
     got.members = GuestRoomCase::at<uint16_t>(message, 0);
     got.slot = GuestRoomCase::at<int16_t>(message, 2);
@@ -112,7 +112,7 @@ __declspec(dllexport) void guestReceive(GuestRoomCase* visit, const uint8_t* mes
     visit->room.receive(got);
 }
 // `in`: pressed, held, x, y, B, the wireless state and this station's number.
-__declspec(dllexport) int guestUpdate(GuestRoomCase* visit, const int* in, int* events, int* out, uint8_t* save) {
+int guestUpdate(GuestRoomCase* visit, const int* in, int* events, int* out, uint8_t* save) {
     guest_room_test::Host host;
     host.own = uint16_t(in[6]);
     visit->room.update({in[0] != 0, in[1] != 0, in[2], in[3], in[4] != 0}, in[5], host);

@@ -79,12 +79,12 @@ struct TournamentLinkCase : LinkSaveBytes {
 
 extern "C" {
 
-__declspec(dllexport) TournamentLinkCase* roundLinkCreate(const uint8_t* save, uint32_t saveAt, int role) {
+TournamentLinkCase* roundLinkCreate(const uint8_t* save, uint32_t saveAt, int role) {
     return new TournamentLinkCase(save, saveAt, role);
 }
-__declspec(dllexport) void roundLinkDestroy(TournamentLinkCase* visit) { delete visit; }
+void roundLinkDestroy(TournamentLinkCase* visit) { delete visit; }
 // `in`: pressed, the wireless state and the linked stations; `states`: each station's state and linked stations.
-__declspec(dllexport) int roundLinkUpdate(TournamentLinkCase* visit, const int* in, const uint16_t* states, int* events, int* out,
+int roundLinkUpdate(TournamentLinkCase* visit, const int* in, const uint16_t* states, int* events, int* out,
                                           uint8_t* save) {
     tournament_link_test::Host host;
     std::array<spectrobes::LinkShared, 16> shared;

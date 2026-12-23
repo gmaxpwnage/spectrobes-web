@@ -59,17 +59,17 @@ struct StatusScene {
 
 extern "C" {
 
-__declspec(dllexport) StatusScene* mobileStatusCreate(int team, int gear) {
+StatusScene* mobileStatusCreate(int team, int gear) {
     std::array<bool, 7> members;
     std::array<bool, 3> gloves;
     for (unsigned i = 0; i < 7; ++i) members[i] = team >> i & 1;
     for (unsigned i = 0; i < 3; ++i) gloves[i] = gear >> i & 1;
     return new StatusScene{{}, {members, gloves}};
 }
-__declspec(dllexport) void mobileStatusDestroy(StatusScene* self) { delete self; }
+void mobileStatusDestroy(StatusScene* self) { delete self; }
 
 // `in`: x, y, pressed, B, L or R pressed, L or R held.
-__declspec(dllexport) int mobileStatusUpdate(StatusScene* self, const int* in, int* events, int* state) {
+int mobileStatusUpdate(StatusScene* self, const int* in, int* events, int* state) {
     self->host.events.clear();
     self->screen.update({in[0], in[1], in[2] != 0, in[3] != 0, in[4] != 0, in[5] != 0}, self->host);
     for (const auto& [kind, value] : self->host.events) *events++ = kind, *events++ = value;

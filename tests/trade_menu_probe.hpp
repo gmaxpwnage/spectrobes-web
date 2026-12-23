@@ -73,11 +73,11 @@ struct Replay : guest_room_test::LinkSaveBytes, Host {
     }
 };
 
-extern "C" __declspec(dllexport) Replay* tradeMenuCreate(const uint8_t* save, const int* initial) {
+extern "C" Replay* tradeMenuCreate(const uint8_t* save, const int* initial) {
     return new Replay(save, initial);
 }
-extern "C" __declspec(dllexport) void tradeMenuDestroy(Replay* replay) { delete replay; }
-extern "C" __declspec(dllexport) int tradeMenuFrame(Replay* replay, const int* input, const uint16_t* words,
+extern "C" void tradeMenuDestroy(Replay* replay) { delete replay; }
+extern "C" int tradeMenuFrame(Replay* replay, const int* input, const uint16_t* words,
                                                   int* out, int* events, uint8_t* save) {
     std::array<spectrobes::LinkShared, 16> shared{};
     for (int i = 0; i < 16; ++i) shared[i] = {words[2*i], words[2*i+1]};

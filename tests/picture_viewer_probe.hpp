@@ -68,7 +68,7 @@ struct ViewerRun {
 extern "C" {
 
 // The known bits as in the save: species (3 words), colours (7) and parts (5). Then size and facing of each form.
-__declspec(dllexport) ViewerRun* viewerCreate(const uint32_t* bits, int family, int everything, const int* sizes) {
+ViewerRun* viewerCreate(const uint32_t* bits, int family, int everything, const int* sizes) {
     spectrobes::Collection collection;
     std::copy_n(bits, 3, collection.known.begin());
     std::copy_n(bits + 3, 7, collection.knownColors.begin());
@@ -77,12 +77,12 @@ __declspec(dllexport) ViewerRun* viewerCreate(const uint32_t* bits, int family, 
     for (unsigned i = 0; i < 3; ++i) forms[i].size = sizes[2 * i], forms[i].facing = uint8_t(sizes[2 * i + 1]);
     return new ViewerRun{{forms, unsigned(family)}, {{}, 0}, false};
 }
-__declspec(dllexport) ViewerRun* viewerCreateSpecial(int models, int target) {
+ViewerRun* viewerCreateSpecial(int models, int target) {
     return new ViewerRun{{{}, 0}, {{(models & 1) != 0, (models & 2) != 0, (models & 4) != 0}, target}, true};
 }
-__declspec(dllexport) void viewerDestroy(ViewerRun* self) { delete self; }
+void viewerDestroy(ViewerRun* self) { delete self; }
 // `in`: pressed, x, y, B, L, R. `out` takes the state; returns the number of sounds.
-__declspec(dllexport) int viewerUpdate(ViewerRun* self, const int* in, int* sounds, int* out) {
+int viewerUpdate(ViewerRun* self, const int* in, int* sounds, int* out) {
     int count = 0;
     auto play = [&](int sound) { sounds[count++] = sound; };
     const spectrobes::ViewerInput input{in[0] != 0, in[1], in[2], in[3] != 0, in[4] != 0, in[5] != 0};

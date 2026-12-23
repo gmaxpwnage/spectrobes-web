@@ -63,18 +63,18 @@ extern "C" {
 using spectrobes::Beacon;
 using spectrobes::HostList;
 
-__declspec(dllexport) HostList* hostsCreate(int choice, int limit, int on) { return new HostList(unsigned(choice), limit, on != 0); }
-__declspec(dllexport) void hostsDestroy(HostList* list) { delete list; }
-__declspec(dllexport) void hostsHear(HostList* list, const uint8_t* bytes) {
+HostList* hostsCreate(int choice, int limit, int on) { return new HostList(unsigned(choice), limit, on != 0); }
+void hostsDestroy(HostList* list) { delete list; }
+void hostsHear(HostList* list, const uint8_t* bytes) {
     Beacon beacon;
     std::copy_n(bytes, beacon.bytes.size(), beacon.bytes.begin());
     list->hear(beacon);
 }
-__declspec(dllexport) void hostsBeacon(HostList* list, int slot, uint8_t* bytes) {
+void hostsBeacon(HostList* list, int slot, uint8_t* bytes) {
     std::copy(list->beacon(unsigned(slot)).bytes.begin(), list->beacon(unsigned(slot)).bytes.end(), bytes);
 }
 // `in`: pressed, held, x, y, B and the wireless state. Sounds, then requests from 100 on.
-__declspec(dllexport) int hostsUpdate(HostList* list, const int* in, int* events, int* out) {
+int hostsUpdate(HostList* list, const int* in, int* events, int* out) {
     host_list_test::Host host;
     list->update({in[0] != 0, in[1] != 0, in[2], in[3], in[4] != 0}, in[5], host);
     int count = 0;

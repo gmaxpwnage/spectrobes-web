@@ -77,17 +77,17 @@ struct CardSceneRun {
 
 extern "C" {
 
-__declspec(dllexport) CardSceneRun* cardSceneCreate(int loaded) {
+CardSceneRun* cardSceneCreate(int loaded) {
     return new CardSceneRun{{}, spectrobes::CardScene(spectrobes::CardScene::SaveResult(loaded))};
 }
-__declspec(dllexport) void cardSceneDestroy(CardSceneRun* self) { delete self; }
+void cardSceneDestroy(CardSceneRun* self) { delete self; }
 // 0 to 4 are the results of a card, 5 stands for one that does not exist.
-__declspec(dllexport) void cardSceneCard(CardSceneRun* self, int result) {
+void cardSceneCard(CardSceneRun* self, int result) {
     if (result == 5) self->scene.refusedCard();
     else self->scene.foundCard(spectrobes::CardResult(result));
 }
 // `in`: pen, A, B, any button, side, the saving's result, room, fading, the pieces 49, 53 and 4.
-__declspec(dllexport) int cardSceneUpdate(CardSceneRun* self, const int* in, int* events, int* out) {
+int cardSceneUpdate(CardSceneRun* self, const int* in, int* events, int* out) {
     auto& [host, scene] = *self;
     host.events.clear();
     host.room = in[7] != 0, host.isFading = in[8] != 0, host.music49 = in[9], host.music53 = in[10], host.music4 = in[11];

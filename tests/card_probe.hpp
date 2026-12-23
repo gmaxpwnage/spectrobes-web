@@ -66,16 +66,16 @@ struct CardTest {
 
 extern "C" {
 
-__declspec(dllexport) CardTest* cardCreate(const uint8_t* sides, const uint8_t* holes, const uint8_t* side) {
+CardTest* cardCreate(const uint8_t* sides, const uint8_t* holes, const uint8_t* side) {
     auto* scene = new CardTest;
     for (auto& order : scene->codes.sides) for (auto& place : order) place = *sides++;
     for (auto& card : scene->codes.holes) for (auto& place : card) place = *holes++;
     for (auto& value : scene->codes.side) value = *side++;
     return scene;
 }
-__declspec(dllexport) void cardDestroy(CardTest* self) { delete self; }
+void cardDestroy(CardTest* self) { delete self; }
 
-__declspec(dllexport) int cardUpdate(CardTest* self, int x, int y, int pressed, int accept, int* sounds, int* state) {
+int cardUpdate(CardTest* self, int x, int y, int pressed, int accept, int* sounds, int* state) {
     self->host.sounds.clear();
     self->reader.update({x, y, pressed != 0, accept != 0}, self->host);
     std::copy(self->host.sounds.begin(), self->host.sounds.end(), sounds);
@@ -86,7 +86,7 @@ __declspec(dllexport) int cardUpdate(CardTest* self, int x, int y, int pressed, 
 
 #ifdef REFERENCE_TEST
 // `owned`: 35 battle items, 72 minerals, 45 uses and the chosen Ultimate form.
-__declspec(dllexport) int cardRedeem(collection_test::Raw* raw, const spectrobes::CardPrize* prize, int card, int species, int flags,
+int cardRedeem(collection_test::Raw* raw, const spectrobes::CardPrize* prize, int card, int species, int flags,
                                      int secondsLeft, int known, int timer, uint8_t* owned) {
     auto collection = collection_test::load(*raw);
     auto& items = *reinterpret_cast<std::array<uint8_t, 35>*>(owned);

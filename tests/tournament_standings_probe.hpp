@@ -58,7 +58,7 @@ inline void testStandings() {
 }
 
 #ifdef REFERENCE_TEST
-extern "C" __declspec(dllexport) void equipmentModel(const uint8_t* row, int* out) {
+extern "C" void equipmentModel(const uint8_t* row, int* out) {
     auto model = spectrobes::EquipmentModel::fromItem({row, 80});
     out[0] = model.model;
     out[1] = model.texture;
@@ -80,13 +80,13 @@ struct Replay : guest_room_test::LinkSaveBytes, Host {
     }
 };
 
-extern "C" __declspec(dllexport) Replay* standingsCreate(const uint8_t* save, uint32_t base, const int* initial, const uint8_t* items) {
+extern "C" Replay* standingsCreate(const uint8_t* save, uint32_t base, const int* initial, const uint8_t* items) {
     auto* replay = new Replay(save, base, initial);
     replay->equipment = {items, 160};
     return replay;
 }
-extern "C" __declspec(dllexport) void standingsDestroy(Replay* replay) { delete replay; }
-extern "C" __declspec(dllexport) int standingsFrame(Replay* replay, const int* input, const uint16_t* words,
+extern "C" void standingsDestroy(Replay* replay) { delete replay; }
+extern "C" int standingsFrame(Replay* replay, const int* input, const uint16_t* words,
                                                    int* out, int* events, uint8_t* save) {
     std::array<spectrobes::LinkShared, 16> shared{};
     for (int i = 0; i < 16; ++i) shared[i] = {words[2*i], words[2*i+1]};

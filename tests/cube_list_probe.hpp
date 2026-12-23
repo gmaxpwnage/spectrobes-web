@@ -65,12 +65,12 @@ struct CubeScene {
 
 extern "C" {
 
-__declspec(dllexport) CubeScene* cubeListCreate(int found, int unread) { return new CubeScene{{}, {uint32_t(found), uint32_t(unread)}}; }
-__declspec(dllexport) int cubeListBlend(int from, int to, int level) { return spectrobes::CubeList::blend(uint16_t(from), uint16_t(to), level); }
-__declspec(dllexport) void cubeListDestroy(CubeScene* self) { delete self; }
+CubeScene* cubeListCreate(int found, int unread) { return new CubeScene{{}, {uint32_t(found), uint32_t(unread)}}; }
+int cubeListBlend(int from, int to, int level) { return spectrobes::CubeList::blend(uint16_t(from), uint16_t(to), level); }
+void cubeListDestroy(CubeScene* self) { delete self; }
 
 // `in`: x, y, pen down, B, pages of a cube that is picked up.
-__declspec(dllexport) int cubeListUpdate(CubeScene* self, const int* in, int* events, int* state) {
+int cubeListUpdate(CubeScene* self, const int* in, int* events, int* state) {
     self->host.events.clear();
     self->host.pages = in[4];
     self->list.update({in[0], in[1], in[2] != 0, in[3] != 0}, self->host);

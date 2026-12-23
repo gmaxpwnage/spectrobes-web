@@ -81,14 +81,14 @@ struct LabMenuScene {
 
 extern "C" {
 
-__declspec(dllexport) LabMenuScene* labMenuCreate(bool mobile, int page, int turns) {
+LabMenuScene* labMenuCreate(bool mobile, int page, int turns) {
     return new LabMenuScene{{}, spectrobes::LabMenu(mobile ? spectrobes::mobilePages : spectrobes::labPages, page, turns)};
 }
-__declspec(dllexport) void labMenuDestroy(LabMenuScene* self) { delete self; }
+void labMenuDestroy(LabMenuScene* self) { delete self; }
 
 // `input`: x, y, pressed, released, A, B, left, right, entries under the pen.
 // Returns the number of sounds.
-__declspec(dllexport) int labMenuUpdate(LabMenuScene* self, const int* in, int* sounds, int* state) {
+int labMenuUpdate(LabMenuScene* self, const int* in, int* sounds, int* state) {
     self->host.sounds.clear();
     self->menu.update({{in[0], in[1]}, in[2] != 0, in[3] != 0, in[4] != 0, in[5] != 0, in[6] != 0, in[7] != 0, unsigned(in[8])},
                       self->host);
@@ -101,6 +101,6 @@ __declspec(dllexport) int labMenuUpdate(LabMenuScene* self, const int* in, int* 
     std::copy(std::begin(values), std::end(values), state);
     return int(self->host.sounds.size());
 }
-__declspec(dllexport) int labMenuChosen(LabMenuScene* self) { return self->menu.chosen(); }
+int labMenuChosen(LabMenuScene* self) { return self->menu.chosen(); }
 
 }

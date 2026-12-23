@@ -83,7 +83,7 @@ inline void testTradeScene() {
 }
 
 #ifdef REFERENCE_TEST
-extern "C" __declspec(dllexport) Replay* tradeSceneCreate(const int* initial, const uint8_t* species, int size,
+extern "C" Replay* tradeSceneCreate(const int* initial, const uint8_t* species, int size,
                                                           const uint8_t* parts, uint8_t* storage,
                                                           uint8_t* counts, uint8_t* fossils) {
     auto* replay = new Replay(initial[0], initial[1], initial[2]);
@@ -96,9 +96,9 @@ extern "C" __declspec(dllexport) Replay* tradeSceneCreate(const int* initial, co
     return replay;
 }
 
-extern "C" __declspec(dllexport) void tradeSceneDestroy(Replay* replay) { delete replay; }
+extern "C" void tradeSceneDestroy(Replay* replay) { delete replay; }
 
-extern "C" __declspec(dllexport) int tradeSceneFrame(Replay* r, const int* inputs, const uint8_t* packet,
+extern "C" int tradeSceneFrame(Replay* r, const int* inputs, const uint8_t* packet,
                                                    int* out, int* events, uint8_t* outgoing) {
     auto& s = r->scene;
     auto& o = s.offers;

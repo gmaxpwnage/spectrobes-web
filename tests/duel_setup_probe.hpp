@@ -91,7 +91,7 @@ struct ReferenceHost : Host {
 extern "C" {
 
 // `battle`: the save from 0x990 (both teams) and the four halves at 0x10A8, 0x10AA, 0x15FC, 0x15FE.
-__declspec(dllexport) DuelSetupCase* duelCreate(const uint8_t* save, uint32_t saveAt, const uint8_t* teams, const uint16_t* halves,
+DuelSetupCase* duelCreate(const uint8_t* save, uint32_t saveAt, const uint8_t* teams, const uint16_t* halves,
                                                 int hosting, int top, int bottom) {
     auto* visit = new DuelSetupCase(save, saveAt, hosting != 0);
     for (unsigned i = 0; i < 2; ++i) std::copy_n(teams + 888 * i, 888, visit->battle.teams[i].begin());
@@ -100,9 +100,9 @@ __declspec(dllexport) DuelSetupCase* duelCreate(const uint8_t* save, uint32_t sa
     visit->duel.setBrightness(top, bottom);
     return visit;
 }
-__declspec(dllexport) void duelDestroy(DuelSetupCase* visit) { delete visit; }
+void duelDestroy(DuelSetupCase* visit) { delete visit; }
 // `in`: pressed, x, y, B, the wireless state, alone, what the host and the guest show, and the transfer's flag.
-__declspec(dllexport) int duelUpdate(DuelSetupCase* visit, const int* in, const uint8_t* buffers, int* events, int* out, uint8_t* save,
+int duelUpdate(DuelSetupCase* visit, const int* in, const uint8_t* buffers, int* events, int* out, uint8_t* save,
                                      uint8_t* teams, uint16_t* halves) {
     duel_setup_test::ReferenceHost host;
     host.buffers = buffers;

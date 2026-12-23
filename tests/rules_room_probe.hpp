@@ -83,18 +83,18 @@ struct RulesRoomCase : LinkSaveBytes {
 
 extern "C" {
 
-__declspec(dllexport) RulesRoomCase* rulesCreate(const uint8_t* save, uint32_t saveAt, int hosting, int top, int bottom) {
+RulesRoomCase* rulesCreate(const uint8_t* save, uint32_t saveAt, int hosting, int top, int bottom) {
     auto* visit = new RulesRoomCase(save, saveAt, hosting != 0);
     visit->room.setBrightness(top, bottom);
     return visit;
 }
-__declspec(dllexport) void rulesDestroy(RulesRoomCase* visit) { delete visit; }
-__declspec(dllexport) int rulesRejoin(RulesRoomCase* visit, const uint8_t* player, int kind) {
+void rulesDestroy(RulesRoomCase* visit) { delete visit; }
+int rulesRejoin(RulesRoomCase* visit, const uint8_t* player, int kind) {
     return visit->room.rejoin(LinkSaveBytes::player(player, 0), uint16_t(kind));
 }
-__declspec(dllexport) void rulesDrop(RulesRoomCase* visit) { visit->room.drop(); }
+void rulesDrop(RulesRoomCase* visit) { visit->room.drop(); }
 // `in`: pressed, x, y, B, the wireless state and its bitmap; `shared`: 16 pairs.
-__declspec(dllexport) int rulesUpdate(RulesRoomCase* visit, const int* in, const uint16_t* sharedIn, int* events, int* out, uint8_t* save) {
+int rulesUpdate(RulesRoomCase* visit, const int* in, const uint16_t* sharedIn, int* events, int* out, uint8_t* save) {
     rules_room_test::Host host;
     std::array<spectrobes::RulesRoom::Shared, 16> shared;
     for (unsigned i = 0; i < 16; ++i) shared[i] = {sharedIn[2 * i], sharedIn[2 * i + 1]};
@@ -110,7 +110,7 @@ __declspec(dllexport) int rulesUpdate(RulesRoomCase* visit, const int* in, const
     return int(host.events.size());
 }
 // 020C5200 and 020C5154.
-__declspec(dllexport) void rulesAfterGame(uint8_t* save, uint32_t saveAt, int hosting, int* out) {
+void rulesAfterGame(uint8_t* save, uint32_t saveAt, int hosting, int* out) {
     LinkSaveBytes bytes(save, saveAt);
     auto record = LinkSaveBytes::read(save);
     const auto next = spectrobes::afterGame(record, hosting != 0);

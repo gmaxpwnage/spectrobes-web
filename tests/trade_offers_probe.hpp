@@ -55,7 +55,7 @@ inline void testTradeOffers() {
 }
 
 #ifdef REFERENCE_TEST
-extern "C" __declspec(dllexport) int tradeOfferStep(int* data, const int* input, int* events) {
+extern "C" int tradeOfferStep(int* data, const int* input, int* events) {
     Offers o;
     Host host;
     o.phase = Offers::Phase(data[0]);
@@ -86,7 +86,7 @@ extern "C" __declspec(dllexport) int tradeOfferStep(int* data, const int* input,
     return int(host.events.size());
 }
 
-extern "C" __declspec(dllexport) void tradeApply(int category, int index, int timer, collection_test::Raw* raw,
+extern "C" void tradeApply(int category, int index, int timer, collection_test::Raw* raw,
                                                 Exchange::Team* team, uint8_t* fossils, const Offers::Packet* incoming,
                                                 Offers::Packet* outgoing, const uint8_t* species, int length,
                                                 const uint8_t* parts) {

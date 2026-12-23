@@ -64,12 +64,12 @@ struct LanguageScene {
 
 extern "C" {
 
-__declspec(dllexport) int languageScreenAppears(int saved, int forced) { return spectrobes::LanguageScreen::appears(saved, forced); }
-__declspec(dllexport) LanguageScene* languageScreenCreate(int language, int saved) { return new LanguageScene{{}, {spectrobes::Language(language), saved != 0}}; }
-__declspec(dllexport) void languageScreenDestroy(LanguageScene* self) { delete self; }
+int languageScreenAppears(int saved, int forced) { return spectrobes::LanguageScreen::appears(saved, forced); }
+LanguageScene* languageScreenCreate(int language, int saved) { return new LanguageScene{{}, {spectrobes::Language(language), saved != 0}}; }
+void languageScreenDestroy(LanguageScene* self) { delete self; }
 
 // `in`: x, y, pen down, pressed, A, left or right, whether the save is done.
-__declspec(dllexport) int languageScreenUpdate(LanguageScene* self, const int* in, int* sounds, int* state) {
+int languageScreenUpdate(LanguageScene* self, const int* in, int* sounds, int* state) {
     self->host.sounds.clear();
     self->host.saved = in[6] != 0;
     self->screen.update({in[0], in[1], in[2] != 0, in[3] != 0, in[4] != 0, in[5] != 0}, self->host);

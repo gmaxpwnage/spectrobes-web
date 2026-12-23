@@ -84,23 +84,23 @@ struct TournamentOrganiserCase : LinkSaveBytes {
 extern "C" {
 
 // `carried`: the page, the scroll, the scroll drawn and the bar; then the two screens' brightness.
-__declspec(dllexport) TournamentOrganiserCase* organiserCreate(const uint8_t* save, uint32_t saveAt, const int* carried) {
+TournamentOrganiserCase* organiserCreate(const uint8_t* save, uint32_t saveAt, const int* carried) {
     auto* visit = new TournamentOrganiserCase(save, saveAt, {carried[0], carried[1], carried[2], carried[3]});
     visit->organiser.setBrightness(carried[4], carried[5]);
     return visit;
 }
-__declspec(dllexport) void organiserDestroy(TournamentOrganiserCase* visit) { delete visit; }
+void organiserDestroy(TournamentOrganiserCase* visit) { delete visit; }
 // A result comes in: the slot's bit and its counters.
-__declspec(dllexport) void organiserReport(TournamentOrganiserCase* visit, int slot, int score, int won) {
+void organiserReport(TournamentOrganiserCase* visit, int slot, int score, int won) {
     visit->record.reported |= uint16_t(1u << slot);
     visit->record.entrants[slot].counters = {uint16_t(score), uint16_t(won)};
 }
-__declspec(dllexport) void organiserSent(TournamentOrganiserCase* visit) { visit->organiser.sendDone(); }
-__declspec(dllexport) void organiserClock(TournamentOrganiserCase* visit, int minutes, int seconds, int frames) {
+void organiserSent(TournamentOrganiserCase* visit) { visit->organiser.sendDone(); }
+void organiserClock(TournamentOrganiserCase* visit, int minutes, int seconds, int frames) {
     visit->organiser.setClock(minutes, seconds, frames);
 }
 // `in`: pressed, held, x, y, L or R, the linked stations, whether the library takes data and whether it takes the report.
-__declspec(dllexport) int organiserUpdate(TournamentOrganiserCase* visit, const int* in, const uint16_t* states, int* events, int* out,
+int organiserUpdate(TournamentOrganiserCase* visit, const int* in, const uint16_t* states, int* events, int* out,
                                           uint8_t* save) {
     using spectrobes::TournamentOrganiser;
     tournament_organiser_test::Host host;

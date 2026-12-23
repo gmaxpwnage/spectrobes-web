@@ -54,16 +54,16 @@ struct TournamentSpectatorCase : LinkSaveBytes {
 
 extern "C" {
 
-__declspec(dllexport) TournamentSpectatorCase* spectatorCreate(const uint8_t* save, uint32_t saveAt, int page, int top, int bottom) {
+TournamentSpectatorCase* spectatorCreate(const uint8_t* save, uint32_t saveAt, int page, int top, int bottom) {
     auto* visit = new TournamentSpectatorCase(save, saveAt, page);
     visit->spectator.setBrightness(top, bottom);
     return visit;
 }
-__declspec(dllexport) void spectatorDestroy(TournamentSpectatorCase* visit) { delete visit; }
-__declspec(dllexport) void spectatorReceive(TournamentSpectatorCase* visit, int slot, int won, int score) {
+void spectatorDestroy(TournamentSpectatorCase* visit) { delete visit; }
+void spectatorReceive(TournamentSpectatorCase* visit, int slot, int won, int score) {
     visit->spectator.receive(uint16_t(slot), uint16_t(won), uint16_t(score));
 }
-__declspec(dllexport) int spectatorUpdate(TournamentSpectatorCase* visit, int turn, const uint16_t* states, int* events, int* out,
+int spectatorUpdate(TournamentSpectatorCase* visit, int turn, const uint16_t* states, int* events, int* out,
                                           uint8_t* save) {
     tournament_spectator_test::Host host;
     std::array<spectrobes::LinkShared, 16> shared;
