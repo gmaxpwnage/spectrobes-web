@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Spectrobes, recovered code</title>
+<title>Spectrobes</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -40,6 +40,9 @@
   :focus-visible, .file:focus-within { outline: 2px solid #ffca7b; outline-offset: 2px; }
   .file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
   #status { margin: 0; min-height: 5.8em; color: #b4c2d1; }
+  a, summary { color: #81dfd6; }
+  summary { cursor: pointer; }
+  details p { margin: 6px 0 0; color: #b4c2d1; }
   @media (max-width: 640px) { .panel { flex-basis: 100%; } #status { min-height: 0; } }
 </style>
 </head>
@@ -73,6 +76,10 @@
   <label><input id="steady" type="checkbox" checked> Steady characters</label>
   <label>Volume <input id="volume" type="range" min="0" max="100" value="70"></label>
 </div>
+<details><summary>Controls</summary>
+<p>Arrow keys move. X and Z are A and B, S and A are X and Y, Q and W are L and R. Enter is Start, and Shift is Select. Hold B to blow into the microphone. Click or tap the lower screen to use the stylus.</p>
+<p>Saved games stay in this browser.</p></details>
+<a href="https://github.com/gmaxpwnage/spectrobes-web">Source code</a>
 </section>
 <script type="module" src="play.mjs?VERSION"></script>
 </body>

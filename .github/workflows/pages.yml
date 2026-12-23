@@ -1,4 +1,4 @@
-name: Publish web player
+name: Publish the game
 on:
   push:
     branches: [main]
@@ -20,14 +20,17 @@ jobs:
           "$RUNNER_TEMP/excavation"
           g++ -std=c++17 -Wall -Wextra -pedantic tests/runtime.cpp -o "$RUNNER_TEMP/runtime"
           "$RUNNER_TEMP/runtime"
-      - name: Verify browser package
+      - uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: 4.0.23
+      - name: Build the game
         run: |
-          sha256sum -c web-assets.sha256
-          for module in site/*.mjs; do node --check "$module"; done
-          test -s site/index.html
+          bash app/build.sh
+          node --check build/app/play.mjs
+          for file in index.html play.mjs game.mjs game.wasm; do test -s "build/app/$file"; done
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: site
+          path: build/app
   deploy:
     needs: build
     runs-on: ubuntu-latest

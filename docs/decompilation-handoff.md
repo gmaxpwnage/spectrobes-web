@@ -1,6 +1,6 @@
 # Decompilation handoff
 
-Work in this checkout is uncommitted, including changes from the preceding sessions. Preserve it. Keep ROM data and generated binaries local. Keep comparisons offline.
+All work is on `main`, and each push there publishes `app/` on GitHub Pages. Keep ROM data and generated binaries local. Keep comparisons offline.
 
 ## Running the game in play order (state of 2026-12-23)
 

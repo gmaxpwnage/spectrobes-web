@@ -32,7 +32,8 @@ The page uses `Spectrobes.nds` of the checkout when it is served on the same com
 - `game/` contains portable game logic grouped by subsystem. Pass arrays, values and callbacks here. Keep guest addresses, registers, timing, rendering APIs and browser state outside.
 - `port/` owns ROM validation, code generation and the DS adapter. The generator copies the game headers into the build tree. Refresh that copy after header edits on incremental builds. The guarded loops in `web.patch` preserve suspension points for interrupts and snapshots.
 - `tests/` runs native logic directly. Only the optional comparison uses an ARM emulator as an independent reference. Keep ROM bytes, disassemblies, saves and generated banks local.
-- `site/` is the released browser player. Its package is versioned separately from experimental source builds.
+- `app/` is the released game. Each push to main builds it and publishes `build/app` on GitHub Pages.
+- `site/` is the earlier player, which ran the original program through ndsrecomp. It is no longer published, see [port/README.md](../port/README.md).
 
 ## Cartridge map
 
